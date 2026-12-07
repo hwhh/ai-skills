@@ -1,0 +1,7 @@
+interface:
+  display_name: "Correct"
+  short_description: "Eliminate repeat agent mistakes with structural guards"
+  default_prompt: "Use $correct to mine this repo for repeat mistake classes, encode structural guards, and prune obsolete prose rules."
+
+policy:
+  allow_implicit_invocation: false

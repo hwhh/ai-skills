@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Rejects a commit message that names a denylisted term. install.sh points core.hooksPath here.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Git strips comment lines, and the diff `commit -v` puts below the scissors line, only when it
+# opens an editor, which is also the only time it leaves its template in the file. With -m or -F
+# a "#" line is part of the message and is stored.
+if grep -q '^# Please enter the commit message' "$1"; then
+  sed '/^# -* >8 -*$/,$d' "$1" | git stripspace --strip-comments
+else
+  cat "$1"
+fi | "$ROOT/scripts/name-guard" --stdin >&2

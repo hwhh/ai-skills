@@ -1,0 +1,7 @@
+interface:
+  display_name: "Verify Harness"
+  short_description: "Bootstrap or audit a real-entry-point verification skill"
+  default_prompt: "Use $verify-harness to create or maintain this repo's local verification skill and feature map."
+
+policy:
+  allow_implicit_invocation: false

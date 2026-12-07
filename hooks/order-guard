@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# PreToolUse guard for Claude Code and Codex: tools that place, change or cancel a brokerage order, or move
+# money, are owner-only. The hook config sends every MCP call here, so this script is the one place
+# the rule lives. It splits the tool part of the name into words (camelCase, `_`, `-`) and exits 2
+# (block) when any word is a place, cancel, order or money-movement word, unless the first word is read-only.
+# `review_*` is not read-only: a review step may submit. Unreadable input also exits 2.
+set -o pipefail
+block() { echo "order-guard: blocked: brokerage order, trade and money-movement tools are owner-only" >&2; exit 2; }
+name="$(jq -er '.tool_name' 2>/dev/null)" \
+  || { echo "order-guard: blocked: unreadable tool call" >&2; exit 2; }
+[[ "$name" == mcp__* ]] || exit 0
+tool="${name#mcp__*__}"
+# No here-strings: bash 3.2 backs them with a temp file, and a failed write would leave no words.
+norm="$(printf '%s' "$tool" | sed -E 's/([a-z0-9])([A-Z])/\1 \2/g; s/([A-Z]+)([A-Z][a-z])/\1 \2/g; s/[_-]+/ /g' \
+  | tr '[:upper:]' '[:lower:]')" || block
+set -f
+# shellcheck disable=SC2206 # word splitting is the point; set -f stops globbing
+words=($norm)
+set +f
+[ "${#words[@]}" -gt 0 ] || block
+case "${words[0]-}" in get|list|search|preview|fetch|read) exit 0 ;; esac
+for w in "${words[@]}"; do
+  case "$w" in
+    place|cancel|order|orders|trade|trades|position|positions|exercise|liquidate|buy|sell|transfer|withdraw|withdrawal|deposit) block ;;
+  esac
+done
+exit 0

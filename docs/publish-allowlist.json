@@ -1,0 +1,26 @@
+[
+  {
+    "path": "skills/iso-runtime/references/android.md",
+    "rule": "private-ip",
+    "sha256": "7df5e044276b6ede42f0ddc8670a219f60cec2a8ea684508b10624fa63a7371b",
+    "reason": "the Android emulator host alias is a documented public Android constant for the host loopback, not a private network address"
+  },
+  {
+    "path": "scripts/publish_gate.py",
+    "rule": "self-hosted",
+    "sha256": "9fd8e234acca1316b8b9ba1a8a7b7878bf07bf2595a70819f373da12deee136b",
+    "reason": "the vendored publication gate's own docstring describing the runner label it detects"
+  },
+  {
+    "path": "scripts/publish_gate.py",
+    "rule": "token",
+    "sha256": "d5a387754c6ffaba19b2ad68cc136a98489944b2db0f9146a5846532e31f6daa",
+    "reason": "the vendored publication gate's own token-detection regex, not a token"
+  },
+  {
+    "path": "tests/ci-config.sh",
+    "rule": "self-hosted",
+    "sha256": "6d5f3788243e3486ab4ed3ffc8f6726f12e6370e39f31b952f5f6da45a7431f6",
+    "reason": "a synthetic bad-input fixture proving the workflow checker rejects a self-hosted runner label"
+  }
+]

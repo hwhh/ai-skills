@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# InstructionsLoaded hook: append "<utc time> <session id> <path>" for each CLAUDE.md or rules file
+# Claude Code loads to ~/.claude/instructions-loaded.log. Observability only, so it never blocks:
+# whatever the input or the state of the log, it exits 0.
+[ -n "${HOME:-}" ] || exit 0
+LOG="$HOME/.claude/instructions-loaded.log"
+
+log() {
+  { mkdir -p "${LOG%/*}" && printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG"; } 2>/dev/null
+  return 0
+}
+
+input="$(cat)"
+if ! command -v jq >/dev/null 2>&1; then
+  log "error: jq not found"
+  exit 0
+fi
+
+entry="$(printf '%s' "$input" | jq -r '
+  [.session_id, .file_path] | select(all(type == "string" and length > 0))
+  | map(gsub("[\\r\\n]"; " ")) | join(" ")' 2>/dev/null)"
+if [ -n "$entry" ]; then
+  log "$entry"
+else
+  log "error: malformed InstructionsLoaded input"
+fi
+exit 0

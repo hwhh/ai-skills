@@ -1,0 +1,202 @@
+# Built-in Claude Code and Codex command, skill and agent names. A repo skill or agent may not
+# share a name with any of them (case-insensitive; see tests/repo-checks.sh).
+# One name per line; text after "#" is the sources the name came from. Last verified 2026-10-18
+# against Claude Code 2.1.283 and codex-cli 0.162.0-alpha.17.2.
+#
+#   cc-docs     code.claude.com/docs/en/commands: every command, alias and bundled skill/workflow
+#   cc-session  bundled skill in the skill list of a live Claude Code 2.1.283 session
+#   cc-agent    code.claude.com/docs/en/sub-agents: built-in subagents
+#   cx-src      openai/codex main, codex-rs/tui/src/slash_command.rs: SlashCommand enum + aliases
+#   cx-docs     learn.chatgpt.com/docs/developer-commands (CLI slash command table)
+#   cx-skill    ~/.codex/skills/.system of codex-cli 0.162.0-alpha.17.2 (bundled skills)
+#   cx-agent    learn.chatgpt.com/docs/agent-configuration/subagents: built-in agents
+#
+# `claude --help` and `codex --help` list CLI subcommands (exec, apply, queue, attach, ...).
+# Those are a separate namespace from /commands and skills, so they are not listed: a skill
+# named `queue` does not collide with `codex queue`. Every --help subcommand that is also an
+# in-session command (review, mcp, agents, login, ...) is already covered by the sources above.
+add-dir                      # cc-docs
+advisor                      # cc-docs
+agents                       # cc-docs cx-docs cx-src
+allowed-tools                # cc-docs
+android                      # cc-docs
+app                          # cc-docs cx-docs cx-src
+approve                      # cx-docs cx-src
+apps                         # cx-docs cx-src
+archive                      # cx-docs cx-src
+artifact-capabilities        # cc-docs cc-session
+artifact-design              # cc-session
+artifact-diagramming         # cc-docs cc-session
+artifacts                    # cc-docs
+auto-mode-setup              # cc-docs
+autocompact                  # cc-docs
+autofix-pr                   # cc-docs
+background                   # cc-docs
+bashes                       # cc-docs
+batch                        # cc-docs
+bg                           # cc-docs
+branch                       # cc-docs
+btw                          # cc-docs cx-docs cx-src
+bug                          # cc-docs
+cd                           # cc-docs cx-docs cx-src
+checkpoint                   # cc-docs
+checkup                      # cc-docs
+chrome                       # cc-docs
+claude                       # cc-agent
+claude-api                   # cc-docs cc-session
+claude-code-guide            # cc-agent
+claude-in-chrome             # cc-docs
+clean                        # cx-docs cx-src
+clear                        # cc-docs cx-docs cx-src
+code-review                  # cc-docs cc-session
+color                        # cc-docs
+compact                      # cc-docs cx-docs cx-src
+config                       # cc-docs cx-src
+context                      # cc-docs
+continue                     # cc-docs
+copy                         # cc-docs cx-docs cx-src
+cost                         # cc-docs
+cwd                          # cx-docs cx-src
+daemon                       # cx-docs cx-src
+dataviz                      # cc-docs cc-session
+daybreak                     # cx-src
+debug                        # cc-docs
+debug-config                 # cx-docs cx-src
+debug-m-drop                 # cx-src
+debug-m-update               # cx-src
+deep-research                # cc-docs
+default                      # cx-agent
+delete                       # cx-docs cx-src
+design                       # cc-docs
+design-login                 # cc-docs
+design-sync                  # cc-docs
+desktop                      # cc-docs
+diff                         # cc-docs cx-docs cx-src
+doctor                       # cc-docs
+effort                       # cc-docs
+exit                         # cc-docs cx-docs cx-src
+experimental                 # cx-docs cx-src
+explore                      # cc-agent
+explorer                     # cx-agent
+export                       # cc-docs cx-docs cx-src
+extra-usage                  # cc-docs
+fast                         # cc-docs cx-docs
+feedback                     # cc-docs cx-docs cx-src
+fewer-permission-prompts     # cc-docs cc-session
+focus                        # cc-docs
+fork                         # cc-docs cx-docs cx-src
+general-purpose              # cc-agent
+goal                         # cc-docs cx-docs cx-src
+heapdump                     # cc-docs
+help                         # cc-docs
+hooks                        # cc-docs cx-docs cx-src
+ide                          # cc-docs cx-docs cx-src
+imagegen                     # cx-skill
+import                       # cc-docs cx-docs cx-src
+init                         # cc-docs cc-session cx-docs cx-src
+insights                     # cc-docs
+install-github-app           # cc-docs
+install-slack-app            # cc-docs
+ios                          # cc-docs
+keybindings                  # cc-docs
+keybindings-help             # cc-session
+keymap                       # cx-docs cx-src
+list-agents                  # cc-docs
+login                        # cc-docs
+logout                       # cc-docs cx-docs cx-src
+loop                         # cc-docs cc-session
+mcp                          # cc-docs cx-docs cx-src
+memories                     # cx-docs cx-src
+memory                       # cc-docs
+mention                      # cx-docs cx-src
+mobile                       # cc-docs
+model                        # cc-docs cx-docs cx-src
+new                          # cc-docs cx-docs cx-src
+openai-docs                  # cx-skill
+output-style                 # cc-docs
+passes                       # cc-docs
+peers                        # cc-docs
+permissions                  # cc-docs cx-docs cx-src
+pet                          # cx-docs cx-src
+pets                         # cx-docs cx-src
+plan                         # cc-agent cc-docs cx-docs cx-src
+plugin                       # cc-docs
+plugin-authoring             # cc-docs cc-session
+plugins                      # cx-docs cx-src
+powerup                      # cc-docs
+pr-comments                  # cc-docs
+presets                      # cx-src
+privacy-settings             # cc-docs
+proactive                    # cc-docs
+ps                           # cx-docs cx-src
+pwd                          # cx-docs cx-src
+quit                         # cc-docs cx-docs cx-src
+radio                        # cc-docs
+rate-limit-options           # cc-docs
+raw                          # cx-docs cx-src
+rc                           # cc-docs
+recap                        # cc-docs cx-docs cx-src
+release-notes                # cc-docs
+reload-plugins               # cc-docs
+reload-skills                # cc-docs
+remote-control               # cc-docs
+remote-env                   # cc-docs
+rename                       # cc-docs cx-docs cx-src
+reset                        # cc-docs
+resume                       # cc-docs cx-docs cx-src
+review                       # cc-docs cx-docs cx-src
+review-agent                 # cx-skill
+rewind                       # cc-docs
+rollout                      # cx-src
+routines                     # cc-docs
+run                          # cc-docs cc-session
+run-skill-generator          # cc-docs
+sandbox                      # cc-docs
+schedule                     # cc-docs cc-session
+scroll-speed                 # cc-docs
+security-review              # cc-docs cc-session
+settings                     # cc-docs
+setup-bedrock                # cc-docs
+setup-default-sandbox        # cx-docs cx-src
+setup-vertex                 # cc-docs
+share                        # cc-docs
+side                         # cx-docs cx-src
+simplify                     # cc-docs cc-session
+skill-creator                # cx-skill
+skill-doctor                 # cc-docs
+skill-installer              # cx-skill
+skills                       # cc-docs cx-docs cx-src
+slides                       # cc-docs
+stats                        # cc-docs
+status                       # cc-docs cx-docs cx-src
+statusline                   # cc-docs cx-docs cx-src
+statusline-setup             # cc-agent
+stickers                     # cc-docs
+stop                         # cc-docs cx-docs cx-src
+subagents                    # cx-docs cx-src
+subtask                      # cc-docs
+tasks                        # cc-docs
+team-onboarding              # cc-docs
+teleport                     # cc-docs
+terminal-setup               # cc-docs
+test-approval                # cx-src
+theme                        # cc-docs cx-docs cx-src
+title                        # cx-docs cx-src
+tp                           # cc-docs
+tui                          # cc-docs cx-docs cx-src
+ultraplan                    # cc-docs
+ultrareview                  # cc-docs
+undo                         # cc-docs
+update-config                # cc-docs cc-session
+upgrade                      # cc-docs
+usage                        # cc-docs cx-docs cx-src
+usage-credits                # cc-docs
+verify                       # cc-docs
+vim                          # cc-docs cx-docs cx-src
+voice                        # cc-docs cx-src
+warnings                     # cx-docs cx-src
+web-setup                    # cc-docs
+worker                       # cx-agent
+workflow-authoring           # cc-docs cc-session
+workflows                    # cc-docs
+worktree                     # cx-docs cx-src

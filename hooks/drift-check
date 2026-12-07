@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+# PostToolUse and PostToolUseFailure hook for Claude Code: every 25th tool call in a session, failed ones
+# included, add a checkpoint to the agent's context so it re-checks its work against the Goal and Done it
+# wrote at the start (rules/global.md, "Stay on course"). Rules alone did not stop drift; this fires
+# whether or not the agent remembers. Advisory only: it never blocks, and is silent off the beat.
+# Parallel tool calls and subagents share a session, so the count is updated under an exclusive lock.
+# Every file operation is relative to the state dir opened with O_NOFOLLOW, so no symlink is followed.
+import fcntl
+import json
+import os
+import re
+import sys
+import time
+
+EVERY = 25
+DAY = 86400
+EVENTS = ("PostToolUse", "PostToolUseFailure")
+MESSAGE = (
+    "drift-check: {n} tool calls this session. Checkpoint before your next action (rules: Stay on course). "
+    "Briefly, to yourself: your Goal and Done as written at the start; which Done item the last stretch moved; "
+    "which Done item your next action moves, and whether it is the simplest in-scope way. "
+    "If nothing moved, little moved for the time and tokens spent, or the next action serves no Done item, "
+    "stop that line of work: drop it, record a follow-up, or replan. "
+    "Two failed attempts with no new evidence: re-diagnose or ask, never a third variant."
+)
+
+
+def bump(dir_fd, name):
+    fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=dir_fd)
+    with os.fdopen(fd, "rb+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        data = f.read().strip()
+        n = (int(data) if data.isdigit() and len(data) < 19 else 0) + 1
+        f.seek(0)
+        f.truncate()
+        f.write(b"%d\n" % n)
+    return n
+
+
+def sweep(dir_fd):
+    cutoff = time.time() - DAY
+    for entry in os.scandir(dir_fd):
+        try:
+            if entry.is_file(follow_symlinks=False) and entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                os.unlink(entry.name, dir_fd=dir_fd)
+        except OSError:
+            continue
+
+
+def main():
+    try:
+        event = json.load(sys.stdin)
+        session, name = event.get("session_id"), event.get("hook_event_name", "PostToolUse")
+    except (ValueError, AttributeError):
+        return
+    if name not in EVENTS or not isinstance(session, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session):
+        return
+    root = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    state = os.path.join(root, "drift-check")
+    try:
+        os.makedirs(state, mode=0o700, exist_ok=True)
+        dir_fd = os.open(state, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return
+    try:
+        n = bump(dir_fd, session)
+        if n % EVERY:
+            return
+        sweep(dir_fd)
+    except OSError:
+        return
+    finally:
+        os.close(dir_fd)
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": name, "additionalContext": MESSAGE.format(n=n)}}))
+
+
+main()

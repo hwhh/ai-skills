@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  printf '%s\n' \
+    'usage: run-limited <seconds> <command> [args...]' \
+    '' \
+    'Runs the command for <seconds> at most (a positive integer), in its own process group, which is' \
+    'killed when the command exits. Needs only bash and perl, so it works where timeout and gtimeout' \
+    'do not exist. Exit: the command'"'"'s status (128+n if signal n killed it, 127 if it cannot be run);' \
+    '142 timed out; 130 interrupted by INT, TERM or HUP; 2 bad arguments. Never a silent pass.' >&2
+  exit 2
+}
+
+case "${1:-}" in "" | *[!0-9]* | 0*) usage ;; esac
+[ "$#" -ge 2 ] || usage
+
+# On timeout (exit 142), INT/TERM/HUP (exit 130) and, via a watchdog, if this wrapper is SIGKILLed, the group
+# gets INT, then KILL 2 s later: INT makes Codex stop the commands it runs in process groups of their own.
+# The command's INT is reset to default, because a backgrounded caller would pass it down ignored.
+exec perl -e '
+  my ($limit, $wrapper) = (shift, $$);
+  my $pid = fork // die "fork: $!";
+  unless ($pid) { $SIG{INT} = "DEFAULT"; setpgrp; exec { $ARGV[0] } @ARGV or exit 127 }
+  setpgrp $pid, $pid;
+  sub stop { kill "INT", -$pid; sleep 2; kill "KILL", -$pid }
+  unless (fork // die "fork: $!") { $SIG{INT} = "IGNORE"; setpgrp(0, $pid) or exit; sleep 1 while getppid == $wrapper; stop; exit }
+  $SIG{$_} = sub { stop; exit($_[0] eq "ALRM" ? 142 : 130) } for qw(ALRM INT TERM HUP);
+  alarm $limit;
+  waitpid $pid, 0;
+  kill "KILL", -$pid;
+  exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+' "$@"

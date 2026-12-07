@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # jq programs are single-quoted on purpose
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+usage: review-verdict-gate --outcome <step outcome> --sha <current head sha>   (verdict JSON on stdin)
+
+Exit 0 only when the reviewer step succeeded and its verdict is exactly one JSON object for --sha
+whose verdict is pass and whose findings are an array of P0/P1/P2 findings with no P0 or P1. Anything else exits 1, so a
+missing, empty, null, malformed or stale verdict can never pass. Bad arguments exit 2.
+EOF
+  exit 2
+}
+
+outcome="" sha=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --outcome|--sha) [ "$#" -ge 2 ] || usage; printf -v "${1#--}" '%s' "$2"; shift 2 ;;
+    *) usage ;;
+  esac
+done
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+
+raw="$(cat)"
+
+[ "$outcome" = success ] || { echo "review-verdict-gate: reviewer outcome '$outcome' is not success" >&2; exit 1; }
+verdict="$(jq -cs 'if length == 1 then .[0] else error("not one value") end' <<<"$raw" 2>/dev/null)" ||
+  { echo "review-verdict-gate: verdict is not exactly one JSON value" >&2; exit 1; }
+jq -e 'type == "object"' <<<"$verdict" >/dev/null ||
+  { echo "review-verdict-gate: verdict is not a JSON object" >&2; exit 1; }
+jq -e --arg sha "$sha" '.sha == $sha' <<<"$verdict" >/dev/null ||
+  { echo "review-verdict-gate: verdict is for a different commit than $sha" >&2; exit 1; }
+jq -e '.findings | type == "array"' <<<"$verdict" >/dev/null ||
+  { echo "review-verdict-gate: findings is not an array" >&2; exit 1; }
+jq -e 'all(.findings[]; type == "object" and (.sev | IN("P0", "P1", "P2")))' <<<"$verdict" >/dev/null ||
+  { echo "review-verdict-gate: a finding lacks a known severity (P0, P1, P2)" >&2; exit 1; }
+
+# One line per finding, starting with the severity, so model-written text can never open a workflow command.
+jq -r '.findings[] | "[\(.sev)] \(.where // "?"): \(.claim // "")" | gsub("[[:cntrl:]]"; " ")' <<<"$verdict"
+jq -e '[.findings[] | select(.sev == "P0" or .sev == "P1")] | length == 0' <<<"$verdict" >/dev/null ||
+  { echo "review-verdict-gate: P0/P1 findings block the merge" >&2; exit 1; }
+jq -e '.verdict == "pass"' <<<"$verdict" >/dev/null ||
+  { echo "review-verdict-gate: explicit pass verdict required" >&2; exit 1; }
+echo "review-verdict-gate: pass for $sha"

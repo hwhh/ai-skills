@@ -1,0 +1,61 @@
+#!/bin/bash
+# agent-awake — hold a no-idle-sleep assertion for each active Codex turn.
+set -u
+
+command -v caffeinate >/dev/null 2>&1 || exit 0
+
+STALE=${AGENT_AWAKE_STALE:-14400}  # crashed sessions self-release after four hours
+POLL=${AGENT_AWAKE_POLL:-15}
+DIR="${TMPDIR:-/tmp}/agent-awake.$(id -u)"
+MARKERS="$DIR/markers"
+SUPERVISOR="$DIR/supervisor.pid"
+LOCKDIR="$DIR/lock"
+
+sweep() {
+  local marker now modified
+  now=$(date +%s)
+  for marker in "$MARKERS"/*; do
+    [ -e "$marker" ] || continue
+    modified=$(stat -f %m "$marker" 2>/dev/null || echo "$now")
+    [ $((now - modified)) -le "$STALE" ] || rm "$marker"
+  done
+}
+
+if [ "${1:-}" = --supervise ]; then
+  nohup caffeinate -i -w $$ >/dev/null 2>&1 &
+  while :; do
+    sweep
+    [ -n "$(ls -A "$MARKERS" 2>/dev/null)" ] || break
+    sleep "$POLL"
+  done
+  rm "$SUPERVISOR" 2>/dev/null
+  exit 0
+fi
+
+mkdir -p "$MARKERS" 2>/dev/null || exit 0
+input=$(cat)
+event=$(printf '%s' "$input" | sed -n 's/.*"hook_event_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+session=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+case "$session" in ""|.*|*[!A-Za-z0-9._-]*) exit 0 ;; esac
+
+case "$event" in
+  Stop) rm "$MARKERS/$session" 2>/dev/null ;;
+  *) touch "$MARKERS/$session" ;;
+esac
+
+[ -n "$(ls -A "$MARKERS" 2>/dev/null)" ] || exit 0
+if [ -f "$SUPERVISOR" ] && kill -0 "$(cat "$SUPERVISOR" 2>/dev/null)" 2>/dev/null; then
+  exit 0
+fi
+
+now=$(date +%s)
+if [ -d "$LOCKDIR" ] && [ $((now - $(stat -f %m "$LOCKDIR" 2>/dev/null || echo "$now"))) -gt 60 ]; then
+  rmdir "$LOCKDIR" 2>/dev/null
+fi
+mkdir "$LOCKDIR" 2>/dev/null || exit 0
+trap 'rmdir "$LOCKDIR" 2>/dev/null' EXIT
+
+nohup "$0" --supervise >/dev/null 2>&1 &
+echo $! > "$SUPERVISOR"
+
+exit 0

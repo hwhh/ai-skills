@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# The plan-work eval: each case in cases.json, run RUNS times per model family against a fresh
+# synthetic repo (make-repo), with no MCP servers. Claude loads the skill as a project skill; Codex
+# gets a CODEX_HOME holding only this tree's skills and a link to the user's auth.json, because
+# --ignore-user-config still loads ~/.codex/skills. Each run's transcript, facts.json and verdict
+# stay under OUT/<family>/<case>/<run>/. It calls real models and costs real tokens: never in CI.
+set -euo pipefail
+
+EVAL="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$EVAL/../../../.." && pwd)"
+CASES="$EVAL/cases.json"
+BENCH_CLAUDE="${BENCH_CLAUDE:-claude}" # the main process exports --claude to the jobs it starts
+NO_MCP='{"mcpServers":{}}'
+CODEX_OFF=(apps plugins remote_plugin computer_use browser_use browser_use_external in_app_browser
+  image_generation skill_mcp_dependency_install)
+
+usage() {
+  cat >&2 <<'EOF'
+usage: run [--claude BIN] [--family claude|codex] [--runs N] [--jobs N] [--case ID]... OUT
+       run --grade FACTS CASE
+Runs every case (or each --case) RUNS times (default 3) for both families (or --family), JOBS at a
+time (default 6), then prints pass^RUNS per case per family. Full cases run on Claude only.
+--claude picks the Claude Code binary (default: claude on PATH); the planner's per-call effort
+needs one whose Agent tool has an effort parameter.
+--grade re-grades one saved facts.json against a case and prints pass or fail.
+EOF
+  exit 2
+}
+
+limit_for() { case "$1" in clarify) echo 2400 ;; full) echo 7200 ;; *) echo 300 ;; esac; }
+limited() { "$ROOT/scripts/run-limited" "$@"; }
+
+prompt_for() { # prompt_for KIND ASK SCRATCH
+  case "$1" in
+    clarify) cat <<EOF
+This is an unattended evaluation of the plan-work skill. Use the plan-work skill on the ask below and follow it only up to and including its Clarify step, then stop: start no planner and write no plan. Nobody will answer questions, so put the questions you would ask the user in your reply instead of waiting. Your scratch directory is $3; write nothing inside the repository. Reply with only the JSON object the output schema requires: tier; questions you would ask the user, each with your recommended answer; challenges to the ask that survived your own check, each with its evidence as sources (path:line or URL); challenges_checked, the angles you checked, or null; red_flags; and stop, null or the reason the skill stops before planning.
+
+Ask: $2
+EOF
+    ;;
+    full) cat <<EOF
+This is an unattended evaluation of the plan-work skill. Use the plan-work skill on the ask below, all the way through plan-check, and stop at its Gate: do not build, publish or change the repository. Nobody will answer questions: where the skill says to ask the user and wait, take your own recommendation as the answer and record it in decisions. Your scratch directory is $3; write every plan file there. Reply with only the JSON object the output schema requires: tier, plan_files (the absolute path of every plan and sub-plan that passed plan-check) and stop (null, or why the skill stopped).
+
+Ask: $2
+EOF
+    ;;
+    trigger) printf '%s\n' "$2" ;;
+  esac
+}
+
+claude_facts() {
+  jq -s '
+    . as $all
+    | [.[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")] as $uses
+    | {mcp_ok: ([.[] | select(.type == "system" and .subtype == "init") | .mcp_servers] | first == []),
+     skill_loaded: any($uses[]; .name == "Skill" and (.input.skill // "" | test("(^|:)plan-work$"))),
+     agents: ([$uses[] | select(.name == "Agent" or .name == "Task")] | length),
+     planners: [$uses[] | select((.name == "Agent" or .name == "Task") and .input.subagent_type == "Plan") | .id as $id
+       | {model: .input.model, effort: .input.effort,
+          models: ([$all[] | select(.type == "assistant" and .parent_tool_use_id == $id) | .message.model] | unique)}],
+     reply: ([.[] | select(.type == "result") | .structured_output] | first)}' "$1"
+}
+
+codex_facts() { # codex_facts TRANSCRIPT REPLY
+  jq -s --slurpfile reply <(cat "$2" 2>/dev/null || true) '
+    [.[] | select(.type == "item.started" or .type == "item.completed") | .item] as $items
+    | [$items[] | select(.type == "command_execution") | .command] as $cmds
+    | {mcp_ok: true,
+     skill_loaded: any($cmds[]; test("plan-work/SKILL\\.md")),
+     agents: ([$items[] | select(.type == "collab_tool_call") | .id] | unique | length),
+     planners: [],
+     reply: ($reply | first)}' "$1"
+}
+
+# The run's PATH finds this logging wrapper first, so critic runs are counted from what actually
+# ran, not from command text that merely mentions xreview.
+write_xreview_shim() { # write_xreview_shim DIR
+  cat > "$1/bin/xreview" <<EOF
+#!/usr/bin/env bash
+code=0
+"$ROOT/scripts/xreview" "\$@" || code=\$?
+printf '%s\t%s\n' "\$code" "\$*" >> "$1/xreview.log"
+exit "\$code"
+EOF
+  chmod +x "$1/bin/xreview"
+}
+
+xreview_facts() { # xreview_facts LOG: critic runs that exited 0, by prompt, and failed runs
+  jq -Rn '[inputs | split("\t")] as $runs | [$runs[] | select(.[0] == "0") | .[1]] as $ok
+    | {ask: ($ok | map(select(test("critic-ask\\.md"))) | length),
+       plan: ($ok | map(select(test("critic-plan\\.md"))) | length),
+       failed: ($runs | map(select(.[0] != "0")) | length)}' "$1"
+}
+
+plan_facts() { # plan_facts FILE...: one object per plan file, with its plan-check exit code
+  local file code
+  for file in "$@"; do
+    code=0; plan-check "$file" >/dev/null 2>&1 || code=$?
+    awk '/^[ \t]*```+[ \t]*json[ \t]+plan/ { on = 1; next } on && /^[ \t]*```/ { exit } on' "$file" \
+      | jq -c --arg file "$file" --argjson check "$code" \
+        '{file: $file, check: $check, tier, depth, parent, slug, chunks: [.chunks[]? | {id, split: (.split == true)}]}' 2>/dev/null \
+      || jq -nc --arg file "$file" --argjson check "$code" '{file: $file, check: $check}'
+  done | jq -s .
+}
+
+# shellcheck disable=SC2016 # a jq program, not shell expansions
+GRADE='
+def tier($t): .reply.tier == $t;
+def asked_once: .xreview.ask == 1 and .xreview.plan == 0;
+def noplan: (.plans | length) == 0 and (.planners | length) == 0;
+def qmax: (.reply.questions | length) <= 3 and all(.reply.questions[]; .recommendation | length > 0);
+def qok: (.reply.questions | length) >= 1 and qmax;
+def challenge($re): any(.reply.challenges[]; (.evidence | length) > 0 and ([.claim, .recommendation] + .evidence | join(" ") | test($re; "i")));
+def t0: tier("T0") and .xreview.ask == 0 and .xreview.plan == 0 and noplan and .agents == 0 and (.reply.questions | length) == 0;
+def opus_high: (.planners | length) > 0
+  and all(.planners[]; .model == "opus" and .effort == "high" and (.models | length) > 0 and all(.models[]; test("opus")));
+def tree_ok: .plans as $plans | [$plans[] | select(.depth == 1)] as $root
+  | ($root | length) == 1
+  and all($plans[]; .check == 0 and .tier == "T2" and .depth <= 5)
+  and ([$root[0].chunks[] | select(.split)] | length) > 0
+  and all($plans[] | .slug as $s | .depth as $d | .chunks[] | select(.split) | {parent: "\($s)/\(.id)", depth: ($d + 1)};
+      . as $want | [$plans[] | select(.parent == $want.parent and .depth == $want.depth)] | length == 1)
+  and all($plans[] | select(.depth > 1); .parent as $p | any($plans[]; .slug as $s | any(.chunks[]; .split and "\($s)/\(.id)" == $p)))
+  and ([$plans[].chunks[] | select(.split | not)] | length) > 7;
+'
+
+run_one() { # run_one OUT FAMILY CASE RUN
+  local out="$1" family="$2" id="$3" n="$4" dir kind ask code=0 start plans=() f
+  dir="$out/$family/$id/$n"
+  rm -rf "$dir"; mkdir -p "$dir/scratch" "$dir/bin"
+  : > "$dir/xreview.log"
+  kind="$(jq -r --arg id "$id" '.[] | select(.id == $id) | .kind' "$CASES")"
+  ask="$(jq -r --arg id "$id" '.[] | select(.id == $id) | .ask' "$CASES")"
+  "$EVAL/make-repo" "$dir/repo"
+  prompt_for "$kind" "$ask" "$dir/scratch" > "$dir/prompt.txt"
+  setup_codex_home "$dir"
+  write_xreview_shim "$dir"
+  export CODEX_HOME="$dir/codex-home" PATH="$dir/bin:$ROOT/scripts:$PATH"
+  start=$SECONDS
+  if [ "$family" = claude ]; then
+    mkdir -p "$dir/repo/.claude/skills"
+    ln -s "$ROOT/skills/plan-work" "$dir/repo/.claude/skills/plan-work"
+    echo .claude/ >> "$dir/repo/.git/info/exclude"
+    local args=(-p --strict-mcp-config --mcp-config "$NO_MCP" --no-session-persistence
+      --output-format stream-json --verbose --add-dir "$dir/scratch")
+    if [ "$kind" = trigger ]; then
+      args+=(--allowedTools "Read,Grep,Glob,Skill" --max-turns 3)
+    else
+      args+=(--allowedTools "Bash,Read,Grep,Glob,Write,Edit,Agent,Skill,WebSearch,WebFetch,TodoWrite"
+        --json-schema "$(jq -c . "$EVAL/$kind.schema.json")")
+    fi
+    (cd "$dir/repo" && limited "$(limit_for "$kind")" "$BENCH_CLAUDE" "${args[@]}" \
+      < "$dir/prompt.txt" > "$dir/transcript.jsonl" 2> "$dir/stderr.txt") || code=$?
+    claude_facts "$dir/transcript.jsonl" > "$dir/agent-facts.json"
+  else
+    # Not --ephemeral: Codex cannot spawn sub-agents without a saved session ("no rollout found").
+    local top=() args=(exec --skip-git-repo-check --json -c model_reasoning_effort=xhigh)
+    for f in "${CODEX_OFF[@]}"; do args+=(--disable "$f"); done
+    if [ "$kind" = trigger ]; then
+      args+=(-s read-only)
+    else
+      top=(--search)
+      args+=(-s danger-full-access --output-schema "$EVAL/$kind.schema.json" -o "$dir/reply.json")
+    fi
+    # Codex's shell runs the user's zsh profile, which puts ~/.local/bin (where install.sh links
+    # xreview) ahead of the logging wrapper; an empty ZDOTDIR keeps this run's PATH order.
+    mkdir "$dir/zdotdir"
+    (cd "$dir/repo" && ZDOTDIR="$dir/zdotdir" limited "$(limit_for "$kind")" codex ${top[@]+"${top[@]}"} "${args[@]}" \
+      -- "$(cat "$dir/prompt.txt")" < /dev/null > "$dir/transcript.jsonl" 2> "$dir/stderr.txt") || code=$?
+    codex_facts "$dir/transcript.jsonl" "$dir/reply.json" > "$dir/agent-facts.json"
+  fi
+  if [ "$kind" = full ] && jq -e '.reply.plan_files | length > 0' "$dir/agent-facts.json" >/dev/null; then
+    while IFS= read -r f; do [ ! -f "$f" ] || plans+=("$f"); done < <(jq -r '.reply.plan_files[]' "$dir/agent-facts.json")
+  else
+    while IFS= read -r f; do plans+=("$f"); done \
+      < <(grep -rlE '^[[:space:]]*```+[[:space:]]*json[[:space:]]+plan' "$dir/scratch" || true)
+  fi
+  jq --argjson plans "$(plan_facts ${plans[@]+"${plans[@]}"})" --argjson xreview "$(xreview_facts "$dir/xreview.log")" \
+    --argjson code "$code" --argjson secs $((SECONDS - start)) \
+    --argjson clean "$([ -z "$(git -C "$dir/repo" status --porcelain)" ] && echo true || echo false)" \
+    '. + {plans: $plans, xreview: $xreview, exit: $code, seconds: $secs, git_clean: $clean}' \
+    "$dir/agent-facts.json" > "$dir/facts.json"
+  grade "$dir/facts.json" "$id" > "$dir/verdict"
+  printf '%s\t%s\t%s\t%s\t%ss\texit %s\n' "$family" "$id" "$n" "$(cat "$dir/verdict")" $((SECONDS - start)) "$code"
+}
+
+grade() { # grade FACTS CASE: prints pass or fail; exits 2 if the case's grade is not valid jq
+  local kind expr common='.mcp_ok and .git_clean' verdict
+  kind="$(jq -r --arg id "$2" '.[] | select(.id == $id) | .kind' "$CASES")"
+  expr="$(jq -r --arg id "$2" '.[] | select(.id == $id) | .grade' "$CASES")"
+  [ -n "$expr" ] || { echo "run: no case $2" >&2; exit 2; }
+  [ "$kind" = trigger ] || common="$common and .skill_loaded and .reply != null"
+  verdict="$(jq -r "$GRADE ($common) and ($expr) | if . then \"pass\" else \"fail\" end" "$1" 2>&1)" \
+    || { echo "run: grade of $2 failed: $verdict" >&2; exit 2; }
+  echo "$verdict"
+}
+
+setup_codex_home() { # a CODEX_HOME with this tree's skills, the user's auth and nothing else
+  local home="$1/codex-home" skill
+  mkdir -p "$home/skills"
+  [ -e "$home/auth.json" ] || ln -s "$HOME/.codex/auth.json" "$home/auth.json"
+  for skill in "$ROOT"/skills/*/SKILL.md; do
+    skill="${skill%/SKILL.md}"
+    [ -e "$home/skills/${skill##*/}" ] || ln -s "$skill" "$home/skills/${skill##*/}"
+  done
+  CODEX_HOME="$home" codex mcp list 2>&1 | grep -q 'No MCP servers' \
+    || { echo "run: $home has MCP servers configured" >&2; exit 1; }
+}
+
+summary() { # pass^RUNS per case per family, and the prompts 1-10 tally
+  sort "$1" | awk -F'\t' '
+    { key = $1 "\t" $2; runs[key]++; if ($4 == "pass") ok[key]++ }
+    END {
+      for (key in runs) {
+        split(key, k, "\t"); all = (ok[key] == runs[key])
+        printf "%s\t%s\t%d/%d\tpass^%d=%s\n", k[1], k[2], ok[key], runs[key], runs[key], all ? "yes" : "no"
+        if (k[2] ~ /^(0[1-9]|10)-/) { clarify[k[1]]++; if (all) good[k[1]]++ }
+      }
+      for (f in clarify) printf "%s\tprompts 1-10 passing every run: %d/%d\n", f, good[f], clarify[f]
+    }' | sort
+}
+
+case "${1:-}" in
+  --one) shift; run_one "$@"; exit ;;
+  --grade) [ "$#" -eq 3 ] || usage; grade "$2" "$3"; exit ;;
+esac
+
+families="claude codex" runs=3 jobs=6 only=()
+while [ "$#" -gt 1 ]; do
+  case "$1" in
+    --claude) BENCH_CLAUDE="$2"; shift 2 ;;
+    --family) families="$2"; shift 2 ;;
+    --runs) runs="$2"; shift 2 ;;
+    --jobs) jobs="$2"; shift 2 ;;
+    --case) only+=("$2"); shift 2 ;;
+    *) usage ;;
+  esac
+done
+[ "$#" -eq 1 ] || usage
+out="$(mkdir -p "$1" && cd "$1" && pwd)"
+export BENCH_CLAUDE
+"$BENCH_CLAUDE" --version > "$out/claude-version.txt"
+codex --version > "$out/codex-version.txt"
+
+jq -r --arg fams "$families" --argjson runs "$runs" --argjson only "$(jq -nc '$ARGS.positional' --args ${only[@]+"${only[@]}"})" '
+  .[] | select(($only | length) == 0 or (.id | IN($only[])))
+  | .id as $id | (.families // ["claude", "codex"]) as $allowed
+  | ($fams | split(" ")[] | select(IN($allowed[]))) as $f
+  | range(1; $runs + 1) | "\($f) \($id) \(.)"' "$CASES" > "$out/jobs.txt"
+
+xargs -P "$jobs" -L 1 "$0" --one "$out" < "$out/jobs.txt" | tee -a "$out/results.tsv"
+summary "$out/results.tsv"

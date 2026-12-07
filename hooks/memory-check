@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# SessionStart hook: print one line naming each projects/*/memory/MEMORY.md over the cap. Advisory
+# only, so it never blocks: whatever it finds, it exits 0. It prints sizes, never contents. Counting
+# is pure bash (no forks), and C locale makes ${#line} a byte count.
+MAX_LINES=30
+MAX_BYTES=3072
+LC_ALL=C
+root="${CLAUDE_CONFIG_DIR:-${HOME:-}/.claude}"
+over=""
+
+for f in "$root"/projects/*/memory/MEMORY.md; do
+  [ -f "$f" ] || continue
+  lines=0 bytes=0 line=
+  { while IFS= read -r line; do
+      lines=$((lines + 1))
+      bytes=$((bytes + ${#line} + 1))
+    done < "$f"; } 2>/dev/null || continue
+  if [ -n "$line" ]; then
+    lines=$((lines + 1))
+    bytes=$((bytes + ${#line}))
+  fi
+  [ "$lines" -gt "$MAX_LINES" ] || [ "$bytes" -gt "$MAX_BYTES" ] || continue
+  name="${f%/memory/MEMORY.md}"
+  name="${name##*/}"
+  over="${over:+$over; }${name//[[:cntrl:]]/ } ($lines lines, $bytes B)"
+done
+
+if [ -n "$over" ]; then
+  printf 'memory-check: MEMORY.md over cap (%s lines or %s B), prune: %s\n' "$MAX_LINES" "$MAX_BYTES" "$over"
+fi
+exit 0

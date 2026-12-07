@@ -1,0 +1,7 @@
+interface:
+  display_name: "Queue"
+  short_description: "Drain a ticket queue through verified reviewed PRs"
+  default_prompt: "Use $queue to complete this entire assigned project queue, verify the combined outcome, and stop when every item is accounted for."
+
+policy:
+  allow_implicit_invocation: false

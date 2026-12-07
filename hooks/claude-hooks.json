@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/agent-awake-turn" } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "$HOME/.local/bin/agent-awake-turn" } ] },
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "$HOME/.local/bin/agent-guard", "timeout": 10 } ] },
+      { "matcher": "mcp__.*", "hooks": [ { "type": "command", "command": "$HOME/.local/bin/order-guard", "timeout": 10 } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "$HOME/.local/bin/drift-check", "timeout": 10 } ] }
+    ],
+    "PostToolUseFailure": [
+      { "matcher": "*", "hooks": [ { "type": "command", "command": "$HOME/.local/bin/drift-check", "timeout": 10 } ] }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/memory-check", "timeout": 10 } ] }
+    ],
+    "InstructionsLoaded": [
+      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/instructions-log", "timeout": 10 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "$HOME/.local/bin/agent-awake-turn" } ] }
+    ]
+  }
+}

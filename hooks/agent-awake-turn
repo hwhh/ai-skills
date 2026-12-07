@@ -1,0 +1,96 @@
+#!/bin/bash
+# agent-awake-turn — hold a "no idle sleep" assertion for exactly the length of an agent turn.
+#
+# macOS idle sleep ignores CPU load; only HID input and power assertions count. Claude Code
+# holds no assertion of its own in remote-control / sdk-cli sessions (measured 2026-08-16:
+# zero caffeinate processes and zero Claude-owned assertions across every sample taken
+# during active tool calls), so without this an unattended run is cut off at the idle timer.
+#
+# Like Codex's agent-awake, this acquires on turn start and releases on Stop. A supervisor
+# tracks Claude session pids to clean crashed sessions; Codex uses a stale-marker timeout.
+# A tool call of any length stays covered, and sleep resumes when the last turn ends.
+#
+# One marker file per session; the assertion is held while any marker exists, so concurrent
+# sessions can't drop it out from under each other. The supervisor sweeps markers whose
+# owning session is gone, so a SIGKILLed agent cannot strand the machine awake.
+#
+# macOS only; exits quietly anywhere else. See ../install.sh and README.md.
+
+set -u
+
+command -v caffeinate >/dev/null 2>&1 || exit 0
+
+DIR="${TMPDIR:-/tmp}/agent-awake-turn.$(id -u)"
+MARKERS="$DIR/markers"
+SUPERVISOR="$DIR/supervisor.pid"
+LOCKDIR="$DIR/lock"
+
+# Drop markers whose session is no longer running. Liveness is the pid recorded by Claude
+# Code in ~/.claude/sessions/<pid>.json for that session id — checking the pid of the hook's
+# own parent would be wrong, since that is a short-lived shell, not the agent.
+sweep() {
+  for marker in "$MARKERS"/*; do
+    [ -e "$marker" ] || continue
+    sid=${marker##*/}
+    live=0
+    for f in "$HOME"/.claude/sessions/*.json; do
+      [ -e "$f" ] || continue
+      grep -q "\"$sid\"" "$f" 2>/dev/null || continue
+      pid=$(sed -n 's/.*"pid"[^0-9]*\([0-9][0-9]*\).*/\1/p' "$f" | head -1)
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then live=1; break; fi
+    done
+    [ "$live" = 1 ] || rm -f "$marker"
+  done
+}
+
+# Supervisor: owns the assertion for as long as any session is mid-turn. caffeinate -w ties
+# the assertion's lifetime to this process, so there is no separate release path to get
+# wrong — when this loop exits, the assertion goes with it.
+if [ "${1:-}" = "--supervise" ]; then
+  # nohup: the hook that started this supervisor is a short-lived child of the agent, and
+  # caffeinate would otherwise take the SIGHUP when that shell goes away — dropping the
+  # assertion while the supervisor itself lived on, believing it was still held.
+  nohup caffeinate -i -w $$ >/dev/null 2>&1 &
+  while :; do
+    sweep
+    [ -z "$(ls -A "$MARKERS" 2>/dev/null)" ] && break
+    sleep 15
+  done
+  rm -f "$SUPERVISOR"
+  exit 0
+fi
+
+mkdir -p "$MARKERS" 2>/dev/null || exit 0
+
+input=$(cat)
+event=$(printf '%s' "$input" | sed -n 's/.*"hook_event_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+session=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+[ -n "$session" ] || exit 0
+
+case "$event" in
+  Stop) rm -f "$MARKERS/$session" ;;
+  *)    : > "$MARKERS/$session" ;;
+esac
+
+[ -z "$(ls -A "$MARKERS" 2>/dev/null)" ] && exit 0
+
+# Already supervised — the common path, and the reason this hook stays cheap on every tool call.
+if [ -f "$SUPERVISOR" ] && kill -0 "$(cat "$SUPERVISOR" 2>/dev/null)" 2>/dev/null; then
+  exit 0
+fi
+
+# Hooks from concurrent sessions can reach here together; mkdir is atomic, so only one wins
+# and the losers exit knowing the winner is starting the supervisor on their behalf. A lock
+# older than a minute was stranded by a SIGKILL mid-run — clear it, since a lock nobody owns
+# would disable this silently and permanently.
+now=$(date +%s)
+if [ -d "$LOCKDIR" ] && [ $((now - $(stat -f %m "$LOCKDIR" 2>/dev/null || echo "$now"))) -gt 60 ]; then
+  rmdir "$LOCKDIR" 2>/dev/null
+fi
+mkdir "$LOCKDIR" 2>/dev/null || exit 0
+trap 'rmdir "$LOCKDIR" 2>/dev/null' EXIT
+
+nohup "$0" --supervise >/dev/null 2>&1 &
+echo $! > "$SUPERVISOR"
+
+exit 0

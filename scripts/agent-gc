@@ -1,0 +1,281 @@
+#!/usr/bin/env bash
+# Age-gated cleanup for resources explicitly managed by this repository.
+set -euo pipefail
+
+STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/ai-skills/gc"
+WORKTREE_STATE="$STATE_ROOT/worktrees"
+ISO_ROOT="${AGENT_GC_RUNTIME_ROOT:-/tmp/iso-ci}"
+DEFAULT_DAYS=10
+GH_BIN="${AGENT_GC_GH:-gh}"
+LAUNCHCTL_BIN="${AGENT_GC_LAUNCHCTL:-launchctl}"
+
+usage() {
+  cat <<'EOF'
+agent-gc register-worktree [--purge-ignored] <path>
+agent-gc touch-worktree <path>
+agent-gc forget-worktree <path>
+agent-gc sweep [--apply] [--days N]
+agent-gc install-scheduler
+
+Sweeps are dry-run by default. Worktrees are removed only when registered, inactive,
+clean, and attached to a merged or closed PR. Managed runtime scratch is removed only
+when inactive and none of its recorded processes is still live.
+
+--purge-ignored explicitly authorizes deletion of ignored files in that worktree. Without
+it, any ignored file keeps the worktree for manual cleanup.
+EOF
+}
+
+mtime() {
+  # GNU first: GNU `stat -f` means --file-system and prints filesystem info before failing on %m.
+  stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"
+}
+
+record_for() {
+  printf '%s/%s' "$WORKTREE_STATE" "$(printf '%s' "$1" | shasum | cut -c1-20)"
+}
+
+remove_record() {
+  local record="$1"
+  [ -d "$record" ] || return 0
+  find "$record" -type f -delete
+  rmdir "$record"
+}
+
+register_worktree() {
+  local purge=0 path common branch record
+  if [ "${1:-}" = --purge-ignored ]; then purge=1; shift; fi
+  path="$(cd "${1:?worktree path required}" && pwd -P)"
+  common="$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)"
+  branch="$(git -C "$path" symbolic-ref --quiet --short HEAD)" || {
+    echo "refusing detached worktree: $path" >&2
+    return 1
+  }
+  record="$(record_for "$path")"
+  mkdir -p "$record"
+  printf '%s\n' "$path" > "$record/path"
+  printf '%s\n' "$common" > "$record/common-dir"
+  printf '%s\n' "$branch" > "$record/branch"
+  if [ "$purge" = 1 ]; then touch "$record/purge-ignored"; else rm -f "$record/purge-ignored"; fi
+  touch "$record/last-active"
+  if [ "$purge" = 1 ]; then
+    echo "registered disposable worktree: $path ($branch; ignored files will be deleted)"
+  else
+    echo "registered worktree: $path ($branch; ignored files block deletion)"
+  fi
+}
+
+touch_worktree() {
+  local path record
+  path="$(cd "${1:?worktree path required}" && pwd -P)"
+  record="$(record_for "$path")"
+  [ -d "$record" ] || { echo "worktree is not registered: $path" >&2; return 1; }
+  touch "$record/last-active"
+  echo "touched worktree: $path"
+}
+
+forget_worktree() {
+  local path="${1:?worktree path required}" record
+  if [ -d "$path" ]; then
+    path="$(cd "$path" && pwd -P)"
+  else
+    case "$path" in /*) ;; *) echo "missing worktree path must be absolute: $path" >&2; return 1 ;; esac
+  fi
+  record="$(record_for "$path")"
+  remove_record "$record"
+  echo "forgot worktree: $path"
+}
+
+live_runtime_pid() {
+  local dir="$1" pidfile pid started actual
+  for pidfile in "$dir"/*.pid; do
+    [ -f "$pidfile" ] || continue
+    pid="$(cat "$pidfile" 2>/dev/null)"
+    case "$pid" in ""|*[!0-9]*) continue ;; esac
+    kill -0 "$pid" 2>/dev/null || continue
+    started="${pidfile%.pid}.started"
+    [ -f "$started" ] || return 0
+    actual="$(ps -p "$pid" -o lstart= 2>/dev/null | awk '{$1=$1; print}')"
+    [ -n "$actual" ] && [ "$actual" = "$(cat "$started" 2>/dev/null)" ] && return 0
+  done
+  for pidfile in "$dir"/*.pgid; do
+    [ -f "$pidfile" ] || continue
+    pid="$(cat "$pidfile" 2>/dev/null)"
+    case "$pid" in ""|*[!0-9]*) continue ;; esac
+    started="${pidfile%.pgid}.started"
+    [ -f "$started" ] || continue
+    actual="$(ps -p "$pid" -o lstart= 2>/dev/null | awk '{$1=$1; print}')"
+    [ -n "$actual" ] && [ "$actual" = "$(cat "$started" 2>/dev/null)" ] \
+      && [ "$(ps -p "$pid" -o pgid= 2>/dev/null | tr -d ' ')" = "$pid" ] \
+      && kill -0 -- "-$pid" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+release_runtime_leases() {
+  local dir="$1" identity="${1##*/}" lease
+  [ -d "$ISO_ROOT/.port-leases" ] || return 0
+  for lease in "$ISO_ROOT/.port-leases"/*; do
+    [ -f "$lease/owner" ] && [ "$(cat "$lease/owner" 2>/dev/null)" = "$identity" ] || continue
+    rm "$lease/owner"
+    rmdir "$lease"
+  done
+}
+
+sweep_runtimes() {
+  local apply="$1" cutoff="$2" dir marker stamp identity udid tag
+  [ -d "$ISO_ROOT" ] || return 0
+  for dir in "$ISO_ROOT"/*; do
+    [ -d "$dir" ] || continue
+    identity="${dir##*/}"
+    case "$identity" in .*|*[!A-Za-z0-9._-]*) continue ;; esac
+    marker="$dir/.managed"
+    [ -f "$marker" ] || continue
+    stamp="$dir/.last-active"; [ -e "$stamp" ] || stamp="$marker"
+    [ "$(mtime "$stamp")" -lt "$cutoff" ] || continue
+    if live_runtime_pid "$dir"; then
+      echo "keep runtime (recorded process live): $dir"
+      continue
+    fi
+    if [ "$apply" = 0 ]; then
+      echo "would remove inactive runtime: $dir"
+      continue
+    fi
+    if [ -f "$dir/udid" ] && command -v xcrun >/dev/null 2>&1; then
+      udid="$(cat "$dir/udid" 2>/dev/null)"
+      if printf '%s' "$udid" | grep -Eq '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$'; then
+        xcrun simctl delete "$udid" 2>/dev/null || true
+      fi
+    fi
+    tag="$(cat "$marker" 2>/dev/null)"
+    if [ -d "$dir/avd" ] && command -v avdmanager >/dev/null 2>&1; then
+      ANDROID_AVD_HOME="$dir/avd" avdmanager delete avd -n "$tag" >/dev/null 2>&1 || true
+    fi
+    release_runtime_leases "$dir"
+    find "$dir" -depth -delete
+    echo "removed inactive runtime: $dir"
+  done
+}
+
+sweep_worktrees() {
+  local apply="$1" cutoff="$2" record path common branch state ignored force
+  [ -d "$WORKTREE_STATE" ] || return 0
+  for record in "$WORKTREE_STATE"/*; do
+    [ -d "$record" ] || continue
+    [ -f "$record/path" ] && [ -f "$record/common-dir" ] && [ -f "$record/branch" ] \
+      && [ -f "$record/last-active" ] || { echo "keep malformed worktree record: $record"; continue; }
+    [ "$(mtime "$record/last-active")" -lt "$cutoff" ] || continue
+    path="$(cat "$record/path")"; common="$(cat "$record/common-dir")"; branch="$(cat "$record/branch")"
+    if [ ! -d "$path" ]; then
+      if [ "$apply" = 0 ]; then
+        echo "would forget missing worktree: $path"
+      else
+        remove_record "$record"
+      fi
+      continue
+    fi
+    [ "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$common" ] \
+      || { echo "keep worktree (identity changed): $path"; continue; }
+    [ -z "$(git -C "$path" status --porcelain)" ] || { echo "keep worktree (dirty): $path"; continue; }
+    ignored="$(git -C "$path" status --porcelain --ignored | sed -n 's/^!! //p')"
+    force=0
+    if [ -n "$ignored" ]; then
+      if [ -f "$record/purge-ignored" ]; then
+        force=1
+      else
+        echo "keep worktree (ignored files not authorized for deletion): $path"
+        continue
+      fi
+    fi
+    [ "$(git -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null)" = "$branch" ] \
+      || { echo "keep worktree (branch changed): $path"; continue; }
+    command -v "$GH_BIN" >/dev/null 2>&1 || { echo "keep worktree (gh unavailable): $path"; continue; }
+    if ! state="$(cd "$path" && "$GH_BIN" pr list --head "$branch" --state open --limit 1 --json state --jq '.[0].state // ""' 2>/dev/null)"; then
+      echo "keep worktree (open-PR lookup failed): $path"
+      continue
+    fi
+    if [ "$state" != OPEN ]; then
+      if ! state="$(cd "$path" && "$GH_BIN" pr list --head "$branch" --state closed --limit 1 --json state --jq '.[0].state // ""' 2>/dev/null)"; then
+        echo "keep worktree (terminal-PR lookup failed): $path"
+        continue
+      fi
+    fi
+    case "$state" in
+      MERGED|CLOSED) ;;
+      OPEN) echo "keep worktree (PR open): $path"; continue ;;
+      *) echo "keep worktree (no terminal PR found): $path"; continue ;;
+    esac
+    if [ "$apply" = 0 ]; then
+      echo "would remove inactive worktree ($state): $path"
+      continue
+    fi
+    if [ "$force" = 1 ]; then
+      git --git-dir="$common" worktree remove --force "$path"
+    else
+      git --git-dir="$common" worktree remove "$path"
+    fi
+    [ "$state" != MERGED ] || git --git-dir="$common" branch -d "$branch" >/dev/null 2>&1 || true
+    remove_record "$record"
+    echo "removed inactive worktree ($state): $path"
+  done
+}
+
+sweep() {
+  local apply=0 days="$DEFAULT_DAYS"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --apply) apply=1 ;;
+      --days) shift; days="${1:?--days requires a value}" ;;
+      *) echo "unknown sweep option: $1" >&2; return 2 ;;
+    esac
+    shift
+  done
+  case "$days" in ""|*[!0-9]*) echo "days must be a positive integer" >&2; return 2 ;; esac
+  [ "$days" -gt 0 ] || { echo "days must be greater than zero" >&2; return 2; }
+  local cutoff=$(( $(date +%s) - days*86400 ))
+  sweep_runtimes "$apply" "$cutoff"
+  sweep_worktrees "$apply" "$cutoff"
+}
+
+install_scheduler() {
+  [ "$(uname -s)" = Darwin ] || { echo "scheduler installation is macOS-only" >&2; return 1; }
+  local target="$HOME/Library/LaunchAgents/com.hwhh.ai-skills-gc.plist" tmp gh_path
+  gh_path="$(command -v "$GH_BIN")" || {
+    echo "cannot install scheduler (gh unavailable): $GH_BIN" >&2
+    return 1
+  }
+  gh_path="$(cd "$(dirname "$gh_path")" && pwd -P)/$(basename "$gh_path")"
+  mkdir -p "$(dirname "$target")" "$STATE_ROOT/logs"
+  tmp="$(mktemp)"
+  cat > "$tmp" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.hwhh.ai-skills-gc</string>
+  <key>ProgramArguments</key><array>
+    <string>$HOME/.local/bin/agent-gc</string><string>sweep</string><string>--apply</string>
+  </array>
+  <key>StartInterval</key><integer>86400</integer>
+  <key>StandardOutPath</key><string>$STATE_ROOT/logs/stdout.log</string>
+  <key>StandardErrorPath</key><string>$STATE_ROOT/logs/stderr.log</string>
+</dict></plist>
+EOF
+  plutil -insert EnvironmentVariables -json '{}' "$tmp"
+  plutil -insert EnvironmentVariables.AGENT_GC_GH -string "$gh_path" "$tmp"
+  plutil -lint "$tmp" >/dev/null
+  mv "$tmp" "$target"
+  "$LAUNCHCTL_BIN" bootout "gui/$(id -u)/com.hwhh.ai-skills-gc" >/dev/null 2>&1 || true
+  "$LAUNCHCTL_BIN" bootstrap "gui/$(id -u)" "$target"
+  echo "installed daily 10-day collector: $target"
+}
+
+command="${1:-sweep}"; [ "$#" -eq 0 ] || shift
+case "$command" in
+  register-worktree) register_worktree "$@" ;;
+  touch-worktree) touch_worktree "$@" ;;
+  forget-worktree) forget_worktree "$@" ;;
+  sweep) sweep "$@" ;;
+  install-scheduler) install_scheduler "$@" ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

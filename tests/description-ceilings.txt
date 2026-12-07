@@ -1,0 +1,5 @@
+# Skills whose description predates the 300-char limit, pinned at today's length so they cannot
+# grow. Delete a line once the description is trimmed to 300 or fewer. A skill not listed here
+# is held to 300 (tests/repo-checks.sh).
+orchestrate-queue    403
+iso-runtime          352

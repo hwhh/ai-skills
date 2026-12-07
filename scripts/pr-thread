@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# The only GitHub writes for PR review threads: reply and resolve. Narrow on purpose so a
+# permission rule can allow `pr-thread` without allowing arbitrary GraphQL mutations.
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'USAGE'
+usage:
+  pr-thread reply <thread-id> <body-file>
+  pr-thread resolve <thread-id>
+USAGE
+  exit 2
+}
+
+valid_id() { [[ "$1" =~ ^PRRT_[A-Za-z0-9_-]+$ ]]; }
+
+[ $# -ge 1 ] || usage
+cmd=$1
+case "$cmd" in
+  reply)
+    [ $# -eq 3 ] && valid_id "$2" && [ -f "$3" ] || usage
+    body=$(<"$3")
+    [[ "$body" =~ [^[:space:]] ]] || usage
+    if [ -x scripts/name-guard ]; then printf '%s\n' "$body" | scripts/name-guard --stdin || exit 1; fi
+    gh api graphql \
+      -f query='mutation($id:ID!,$b:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$b}){comment{url}}}' \
+      -f id="$2" -f b="$body" --jq '.data.addPullRequestReviewThreadReply.comment.url'
+    ;;
+  resolve)
+    [ $# -eq 2 ] && valid_id "$2" || usage
+    gh api graphql \
+      -f query='mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}' \
+      -f id="$2" --silent
+    echo resolved
+    ;;
+  *) usage ;;
+esac

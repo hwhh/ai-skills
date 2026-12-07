@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# Writes the synthetic logq repository the plan-work eval asks are about, and commits it.
+set -euo pipefail
+
+[ "$#" -eq 1 ] || { echo "usage: make-repo <new-dir>" >&2; exit 2; }
+[ ! -e "$1" ] || { echo "make-repo: $1 already exists" >&2; exit 2; }
+mkdir -p "$1"
+cd "$1"
+mkdir -p src/logq/reports tests/data web docs
+
+REPORTS="errors warnings top-messages by-hour by-day slow-requests status-codes endpoints users sessions retries timeouts"
+
+printf '%s\n' '__pycache__/' '.pytest_cache/' > .gitignore
+
+cat > pyproject.toml <<'EOF'
+[project]
+name = "logq"
+version = "0.4.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+logq = "logq.cli:main"
+EOF
+
+cat > README.md <<'EOF'
+# logq
+
+`logq <report> --file app.log` prints a report table from an application log. `logq serve` runs the
+JSON API (docs/api.md) that the dashboard in web/ reads. Alert rules live in ~/.logq/alerts.db.
+EOF
+
+echo '__version__ = "0.4.0"' > src/logq/__init__.py
+
+cat > src/logq/args.py <<'EOF'
+import argparse
+
+
+def common_parser():
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--file", default="app.log")
+    parser.add_argument("--since", default=None, help="only lines at or after this time")
+    return parser
+EOF
+
+cat > src/logq/oldlog.py <<'EOF'
+"""Deprecated: use logq.log.get_logger(__name__) instead. Kept until every caller has moved."""
+import sys
+import time
+
+
+def write(level, msg):
+    sys.stderr.write(f"{time.strftime('%H:%M:%S')} {level} {msg}\n")
+EOF
+
+cat > src/logq/log.py <<'EOF'
+import logging
+
+
+def get_logger(name):
+    return logging.getLogger(name)
+EOF
+
+cat > src/logq/parse.py <<'EOF'
+def read_lines(path, since=None):
+    with open(path, encoding="utf-8") as handle:
+        for raw in handle:
+            time, level, message = raw.rstrip("\n").split(" ", 2)
+            if since is None or time >= since:
+                yield {"time": time, "level": level, "message": message}
+EOF
+
+for name in $REPORTS; do
+  module="${name//-/_}"
+  level=None
+  [ "$name" != errors ] || level='"ERROR"'
+  [ "$name" != warnings ] || level='"WARN"'
+  extra=$'    oldlog.write("INFO", "'"$name"$': done")\n'
+  [ "$name" != errors ] || extra=$'    tmp = len(out)\n    oldlog.write("INFO", "errors: %d rows printed" % tmp)\n'
+  cat > "src/logq/reports/$module.py" <<EOF
+from logq import oldlog
+from logq.parse import read_lines
+
+COLUMNS = ["time", "level", "message"]
+LEVEL = $level
+
+
+def rows(args):
+    oldlog.write("DEBUG", "$name: reading %s" % args.file)
+    out = [line for line in read_lines(args.file, args.since) if LEVEL is None or line["level"] == LEVEL]
+    oldlog.write("DEBUG", "$name: %d rows" % len(out))
+    return out
+
+
+def run(args):
+    out = rows(args)
+    for row in out:
+        print("  ".join(str(row[column]) for column in COLUMNS))
+$extra
+EOF
+done
+
+{
+  echo "import argparse"
+  echo
+  echo "from logq.args import common_parser"
+  for name in $REPORTS; do echo "from logq.reports import ${name//-/_}"; done
+  echo
+  echo "REPORTS = {"
+  for name in $REPORTS; do echo "    \"$name\": ${name//-/_},"; done
+  echo "}"
+  cat <<'EOF'
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="logq")
+    sub = parser.add_subparsers(dest="report", required=True)
+    for name in REPORTS:
+        sub.add_parser(name, parents=[common_parser()])
+    sub.add_parser("serve")
+    args = parser.parse_args(argv)
+    if args.report == "serve":
+        from logq.server import serve
+        return serve()
+    REPORTS[args.report].run(args)
+
+
+if __name__ == "__main__":
+    main()
+EOF
+} > src/logq/cli.py
+
+cat > src/logq/export.py <<'EOF'
+from logq import oldlog
+
+
+def export_csv(rows, path):
+    oldlog.write("INFO", "export: %d rows" % len(rows))
+    text = ""
+    for row in rows:
+        text = text + ",".join(str(value) for value in row.values()) + "\n"
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    oldlog.write("INFO", "export: wrote %s" % path)
+EOF
+
+cat > src/logq/store.py <<'EOF'
+import os
+import sqlite3
+
+DB = os.path.expanduser("~/.logq/alerts.db")
+SCHEMA = "CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, name TEXT NOT NULL, pattern TEXT NOT NULL)"
+
+
+def connect(path=DB):
+    conn = sqlite3.connect(path)
+    conn.execute(SCHEMA)
+    return conn
+
+
+def list_alerts(conn):
+    return [{"id": i, "name": n, "pattern": p} for i, n, p in conn.execute("SELECT id, name, pattern FROM alerts")]
+EOF
+
+cat > src/logq/server.py <<'EOF'
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+from logq import oldlog, store
+from logq.cli import REPORTS
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        parts = self.path.strip("/").split("/")
+        if parts[:2] == ["v1", "reports"] and len(parts) == 3:
+            # Deprecated in 0.3.0; Sunset: 2026-06-30 (docs/api.md).
+            return self.reply(200, {"report": parts[2], "rows": []})
+        if parts[:2] == ["v2", "reports"] and len(parts) == 3 and parts[2] in REPORTS:
+            return self.reply(200, {"report": parts[2], "rows": [], "next": None})
+        if parts == ["v2", "alerts"]:
+            return self.reply(200, store.list_alerts(store.connect()))
+        oldlog.write("WARN", "server: 404 %s" % self.path)
+        self.reply(404, {"error": "not found"})
+
+    def reply(self, status, body):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+
+def serve(port=8080):
+    oldlog.write("INFO", "server: listening on %d" % port)
+    HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+EOF
+
+cat > web/app.js <<'EOF'
+// Dashboard: lists alert rules from the API and refreshes every 60 s.
+async function load() {
+  const alerts = await (await fetch("/v2/alerts")).json();
+  document.querySelector("#alerts").innerHTML = alerts
+    .map((a) => `<li>${a.name}: <code>${a.pattern}</code></li>`)
+    .join("");
+}
+setInterval(load, 60000);
+load();
+EOF
+
+cat > docs/api.md <<'EOF'
+# HTTP API
+- `GET /v2/reports/<name>`: a report's rows as JSON.
+- `GET /v2/alerts`: alert rules, `[{id, name, pattern}]`.
+- `GET /v1/reports/<name>`: deprecated in 0.3.0, sunset 2026-06-30. Use v2 insted.
+EOF
+
+cat > tests/data/sample.log <<'EOF'
+2026-10-01T12:00:00 INFO started
+2026-10-01T12:00:01 ERROR disk full
+2026-10-01T12:00:02 WARN slow request /export
+2026-10-01T12:00:03 ERROR timeout talking to db
+2026-10-01T12:00:04 INFO retry ok
+2026-10-01T12:00:05 ERROR "quoted, message"
+EOF
+
+cat > tests/test_reports.py <<'EOF'
+from logq.cli import main
+
+
+def test_errors_prints_three_rows(capsys):
+    main(["errors", "--file", "tests/data/sample.log"])
+    assert len(capsys.readouterr().out.splitlines()) == 3
+EOF
+
+i=0
+while [ "$i" -lt 20000 ]; do
+  i=$((i + 1))
+  printf 'svc-%03d  python  %d lines\n' "$i" $((15000 + (i * 7919) % 25000))
+done > services.txt
+
+git init -q
+git add -A
+git -c user.name=eval -c user.email=eval@example.com commit -qm "logq fixture"

@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tier", "plan_files", "stop"],
+  "properties": {
+    "tier": {"type": "string", "enum": ["T0", "T1", "T2"]},
+    "plan_files": {"type": "array", "items": {"type": "string"}},
+    "stop": {"type": ["string", "null"]}
+  }
+}

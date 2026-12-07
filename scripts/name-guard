@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016 # awk programs are single-quoted on purpose
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+usage:
+  name-guard --stdin
+  name-guard <path>...
+
+Fails when a denylisted term appears as a whole word, ignoring case, in a file's content or
+path. Letters and digits make up a word; "_", "-" and other punctuation end one. Terms come
+from $AI_SKILLS_DENYLIST, else ~/.config/ai-skills/denylist: one per line, blank lines, lines
+starting with # and a trailing " # note" ignored. Directories are searched recursively. Binary
+files are skipped for content but their paths are still checked; pass repo-relative paths,
+because the whole path is matched.
+
+A hit prints file:line: denylisted term #<n>, n being the term's position in the denylist (line
+0 is a hit in the path). Neither the term nor a path containing one is ever printed: paths are
+masked wherever the term occurs, even inside a longer word.
+
+Exit 0 clean, 1 hit. With no terms it warns and exits 0, or exits 2 under CI=true.
+EOF
+  exit 2
+}
+
+die() { echo "name-guard: $*" >&2; exit 2; }
+
+# Case folding and word characters are ASCII. at() returns the position of the next whole-word
+# match of lowercase term t in lowercase s at or after from, else 0. substr(s, 0, n) differs
+# between awk implementations, so the left neighbour is never read at position 0.
+AWK_LIB='
+function isword(c) { return c ~ /^[A-Za-z0-9]$/ }
+function at(s, t, from,   p, n) {
+  n = length(t)
+  while ((p = index(substr(s, from), t)) > 0) {
+    p += from - 1
+    if (!(isword(substr(t, 1, 1)) && p > 1 && isword(substr(s, p - 1, 1))) &&
+        !(isword(substr(t, n, 1)) && isword(substr(s, p + n, 1)))) return p
+    from = p + 1
+  }
+  return 0
+}
+function mask(s,   i, p, from) {
+  for (i = 1; i <= N; i++)
+    for (from = 1; (p = index(substr(tolower(s), from), T[i])) > 0; from = p + 12) {
+      p += from - 1
+      s = substr(s, 1, p - 1) "<denylisted>" substr(s, p + length(T[i]))
+    }
+  return s
+}
+BEGIN { while ((getline line < terms) > 0) T[++N] = line; close(terms); bad = 0 }
+END { exit bad }
+'
+AWK_PATHS='{ for (i = 1; i <= N; i++) if (at(tolower($0), T[i], 1)) { print mask($0) ":0: denylisted term #" i; bad = 1 } }'
+AWK_CONTENT='
+FNR == 1 { shown = mask(ENVIRON["NAME_GUARD_FILE"]) }
+{ low = tolower($0); for (i = 1; i <= N; i++) if (at(low, T[i], 1)) { print shown ":" FNR ": denylisted term #" i; bad = 1 } }
+'
+
+# One term per line, lowercased: drops a UTF-8 BOM, blank lines, comment lines and a trailing note.
+AWK_TERMS='
+NR == 1 { sub(/^\357\273\277/, "") }
+{ gsub(/^[ \t]+|[ \t]+$/, "") }
+/^#/ { next }
+{ sub(/[ \t]+#.*$/, "") }
+$0 != "" { print tolower($0) }
+'
+
+scan_paths() { LC_ALL=C awk -v terms="$TERMS" "$AWK_LIB$AWK_PATHS"; }
+# The name travels in the environment, not as an awk operand or -v value, so an odd file name
+# (leading "-", "x=y", backslashes) can neither be misread by awk nor skipped.
+scan_content() { LC_ALL=C awk -v terms="$TERMS" "$AWK_LIB$AWK_CONTENT"; }
+
+expand() {
+  local p n=0
+  for p in "$@"; do
+    n=$((n + 1))
+    [ -e "$p" ] || [ -L "$p" ] || die "no such path (argument $n)"
+    if [ -d "$p" ]; then find "$p" -name .git -prune -o ! -type d -print; else printf '%s\n' "$p"; fi
+  done
+}
+
+is_text() { [ -f "$1" ] && { [ ! -s "$1" ] || LC_ALL=C grep -Iq '' "$1"; }; }
+
+case "${1:-}" in
+  --stdin) [ "$#" -eq 1 ] || usage ;;
+  ""|-*) usage ;;
+esac
+
+DENYLIST="${AI_SKILLS_DENYLIST:-${HOME:-}/.config/ai-skills/denylist}"
+TERMS="$(mktemp)"
+FILES="$(mktemp)"
+trap 'rm -f "$TERMS" "$FILES"' EXIT
+
+if [ -f "$DENYLIST" ]; then
+  { tr -d '\r' < "$DENYLIST" | LC_ALL=C awk "$AWK_TERMS"; } > "$TERMS" || die "cannot read the denylist"
+fi
+if [ ! -s "$TERMS" ]; then
+  [ "${CI:-}" != true ] || die "no denylist terms (set AI_SKILLS_DENYLIST); refusing to pass under CI=true"
+  echo "name-guard: WARN: no denylist terms; nothing was checked" >&2
+  exit 0
+fi
+
+status=0
+if [ "$1" = --stdin ]; then
+  export NAME_GUARD_FILE='<stdin>'
+  scan_content || status=1
+  exit "$status"
+fi
+
+expand "$@" > "$FILES"
+scan_paths < "$FILES" || status=1
+while IFS= read -r file; do
+  is_text "$file" || continue
+  export NAME_GUARD_FILE="$file"
+  scan_content < "$file" || status=1
+done < "$FILES"
+exit "$status"

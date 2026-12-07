@@ -1,0 +1,47 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The real denylist is private. CI checks the name-guard wiring with a made-up term split so
+      # that this file never contains it; without this step name-guard exits 2 under CI=true.
+      - name: Write a synthetic name denylist
+        run: |
+          printf '%s%s\n' zqxv canary > "$RUNNER_TEMP/denylist"
+          echo "AI_SKILLS_DENYLIST=$RUNNER_TEMP/denylist" >> "$GITHUB_ENV"
+
+      - name: Install test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends shellcheck lsof
+
+      - name: Tests
+        run: bash tests/run.sh
+
+      - name: Name guard on tracked files
+        run: git ls-files -z | xargs -0 scripts/name-guard
+
+      - name: Name guard on commit messages, PR title and PR body
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git log --format=%B origin/main..HEAD | scripts/name-guard --stdin
+          printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY" | scripts/name-guard --stdin

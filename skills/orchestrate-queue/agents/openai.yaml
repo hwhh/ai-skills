@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchestrate Queue"
+  short_description: "Drain the assigned queue through verified, reviewed PRs"
+  default_prompt: "Use $orchestrate-queue to inspect this project and drain its entire requested issue queue across successive waves through verified PR review, while gating new discoveries."

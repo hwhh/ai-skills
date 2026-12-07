@@ -1,0 +1,624 @@
+#!/usr/bin/env bash
+# PreToolUse guard for the Bash tool in Claude Code and Codex. Exit 2 with a reason on stderr
+# blocks the call; any other exit lets it through, so every failure path exits 2 by hand.
+command -v python3 >/dev/null 2>&1 \
+  || { echo "agent-guard: BLOCKED [no-python3] python3 is required to judge Bash commands and is not on PATH" >&2; exit 2; }
+# The parser is Python because quote, substitution and here-document tracking is far easier to
+# get right there than in bash 3.2. The launcher stays shell so a missing interpreter fails closed.
+IFS= read -r -d '' PROGRAM <<'PY'
+import codecs
+import json
+import os
+import re
+import sys
+
+MAX_DEPTH = 5
+PROTECTED_BRANCHES = ("main", "master")
+SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
+SHELL_INPUT = SHELLS + ("ssh", "source", ".")
+WRAPPERS = ("env", "command", "builtin", "exec", "nohup", "time", "nice", "ionice", "sudo", "doas",
+            "xargs", "timeout", "stdbuf", "setsid", "caffeinate", "watch", "parallel", "find", "function",
+            "noglob", "nocorrect", "-", "coproc", "repeat")
+KEYWORDS = ("if", "then", "else", "elif", "do", "while", "until", "!", "{", "}")
+PORT_EXEMPT = ("echo", "printf", "grep", "egrep", "fgrep", "rg", "ag", "sed", "awk", "git", "gh")
+HTTP_CLIENTS = ("curl", "wget", "http", "https", "xh", "hurl")
+BODY_STDIN_FLAGS = ("--input", "-d", "--data", "--data-binary", "--data-ascii", "--data-raw", "--json",
+                    "-f", "-F", "--field", "--raw-field")
+CONFIG_REDIRECT_ENV = ("HOME", "XDG_CONFIG_HOME", "GIT_DIR", "GIT_COMMON_DIR")
+ADB_WITHOUT_DEVICE = ("", "devices", "start-server", "kill-server", "version", "help", "connect",
+                      "disconnect", "pair", "mdns", "keys")
+DEFAULT_SERIAL = "emulator-5554"
+GIT_OPTIONS_WITH_VALUE = ("-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix")
+PUSH_OPTIONS_WITH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
+WORD_END = (" ", "\t", "\n", ";", "&", "|", "(", ")", "<", ">")
+JUDGED = SHELLS + HTTP_CLIENTS + ("gh", "git", "adb", "emulator", "xcrun", "simctl", "idb", "eval", "trap", "pkill", "killall", "kill")
+PATTERN_KILLERS = ("pkill", "killall")
+KILL_OPTIONS_WITH_VALUE = ("-s", "-n", "-q")
+KILL_PID_LIMIT = 2 ** 31
+MAX_PROBES = 16
+IDB_WITHOUT_TARGET = ("", "list-targets", "connect", "disconnect", "companion", "kill", "daemon", "create")
+IDB_TARGET_ARGUMENT = ("boot", "shutdown", "erase", "delete", "clone")
+IDB_OPTIONS_WITH_VALUE = ("--log", "--compression", "--companion", "--companion-path")
+GIT_SECONDS = 5
+NOT_A_REPOSITORY = 128
+# Only Claude Code reports the directory the command will run in; Codex reports the session's.
+CWD_IS_COMMAND_DIR = False
+
+
+class Block(Exception):
+    def __init__(self, rule, why):
+        super().__init__(rule)
+        self.rule, self.why = rule, why
+
+
+class Expanded(str):
+    """A word that contained a substitution; the scanner drops the expansion, so the text is only what was literal."""
+
+
+class Frame:
+    def __init__(self, kind, arith=False, heredoc_body=False, closer="`"):
+        self.kind, self.arith, self.heredoc_body, self.closer = kind, arith, heredoc_body, closer
+        self.words, self.cur, self.started = [], [], False
+        self.dq = heredoc_body
+        self.depth = 0
+        self.heredocs = []
+        self.skip_word = ""
+        self.herestrings = []
+        self.expands = False
+
+
+def reads_shell_input(words):
+    return any(command_name(w) in SHELL_INPUT for w in words)
+
+
+def reads_request_body(words):
+    # True when a request client reads its body from stdin, so a heredoc or here-string feeding it is
+    # the request payload and must be judged for merges, not dropped as shell data. The client is found
+    # wherever it sits after env assignments and a wrapper (env, sudo -E, timeout 5, ...); judge_words
+    # re-validates the appended body through the same wrapper look-through, so an over-match is inert.
+    for k, w in enumerate(words):
+        name = command_name(w)
+        if (name == "gh" and "api" in words[k + 1:]) or name in HTTP_CLIENTS:
+            words = words[k:]
+            break
+    else:
+        return False
+    prev = ""
+    for w in words[1:]:
+        flag, _, value = w.partition("=")
+        if w in ("-", "@-") and prev in BODY_STDIN_FLAGS:
+            return True
+        if flag in BODY_STDIN_FLAGS and value in ("-", "@-"):
+            return True
+        if w == "@-" or w.endswith("=@-") or (w.startswith("-") and w.endswith("@-")):
+            return True
+        prev = w
+    return False
+
+
+def end_word(f):
+    if f.started:
+        word = "".join(f.cur)
+        if f.expands:
+            word = Expanded(word)
+        f.expands = False
+        if f.skip_word == "here":
+            f.herestrings.append(word)
+        elif not f.skip_word:
+            f.words.append(word)
+        f.skip_word = ""
+        f.cur, f.started = [], False
+
+
+def end_segment(f, out):
+    end_word(f)
+    f.skip_word = ""
+    if reads_shell_input(f.words):
+        for text in f.herestrings:
+            out.extend(scan(text))
+    if reads_request_body(f.words):
+        for text in f.herestrings:
+            out.append(list(f.words) + [text])
+    f.herestrings = []
+    if f.words:
+        out.append(f.words)
+        f.words = []
+
+
+def decode_ansi_c(text):
+    try:
+        return codecs.decode(text.encode("latin-1", "backslashreplace"), "unicode_escape")
+    except UnicodeDecodeError:
+        return text
+
+
+def command_name(word):
+    word = word[1:] if word.startswith("=") else word  # zsh: =pkill expands to /usr/bin/pkill
+    return word.rsplit("/", 1)[-1].lower()
+
+
+def read_heredoc(text, start, delimiter, strip_tabs):
+    pos = start
+    while pos < len(text):
+        end = text.find("\n", pos)
+        line_end = len(text) if end < 0 else end
+        line = text[pos:line_end].lstrip("\t") if strip_tabs else text[pos:line_end]
+        if line == delimiter:
+            return text[start:pos], min(line_end + 1, len(text))
+        pos = line_end + 1
+    return text[start:], len(text)
+
+
+def parse_heredoc_delimiter(text, j):
+    n = len(text)
+    delimiter, quoted = [], False
+    while j < n and text[j] not in WORD_END:
+        ch = text[j]
+        if ch in ("'", '"'):
+            k = text.find(ch, j + 1)
+            k = n if k < 0 else k
+            delimiter.append(text[j + 1:k])
+            quoted, j = True, k + 1
+        elif ch == "\\":
+            delimiter.append(text[j + 1:j + 2])
+            quoted, j = True, j + 2
+        else:
+            delimiter.append(ch)
+            j += 1
+    return "".join(delimiter), quoted, j
+
+
+def scan(text, heredoc_body=False):
+    out = []
+    stack = [Frame("top", heredoc_body=heredoc_body)]
+    i, n = 0, len(text)
+    while i < n:
+        f = stack[-1]
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if f.dq:
+            if c == "\\":
+                if nxt in ('"', "$", "`", "\\"):
+                    f.cur.append(nxt)
+                elif nxt != "\n":
+                    f.cur.append(c + nxt)
+                i += 2
+            elif c == '"' and not f.heredoc_body:
+                f.dq = False
+                i += 1
+            elif c == "$" and nxt == "(":
+                f.expands = True
+                stack.append(Frame("paren", arith=text[i + 2:i + 3] == "("))
+                i += 2
+            elif c == "`":
+                f.expands = True
+                stack.append(Frame("tick"))
+                i += 1
+            else:
+                f.cur.append(c)
+                i += 1
+            continue
+        if f.kind == "tick" and text.startswith(f.closer, i):
+            end_segment(f, out)
+            stack.pop()
+            i += len(f.closer)
+        elif f.kind == "tick" and c == "\\" and nxt == "`":
+            stack.append(Frame("tick", closer="\\`"))
+            i += 2
+        elif c == "\\":
+            if nxt and nxt != "\n":
+                f.cur.append(nxt)
+                f.started = True
+            i += 2
+        elif c == "'":
+            j = text.find("'", i + 1)
+            j = n if j < 0 else j
+            f.cur.append(text[i + 1:j])
+            f.started = True
+            i = j + 1
+        elif c == '"':
+            f.dq = f.started = True
+            i += 1
+        elif c == "$" and nxt == "'":
+            j = i + 2
+            while j < n and text[j] != "'":
+                j += 2 if text[j] == "\\" else 1
+            f.cur.append(decode_ansi_c(text[i + 2:j]))
+            f.started = True
+            i = j + 1
+        elif c == "$" and nxt == '"':
+            i += 1
+        elif c == "$" and nxt == "(":
+            f.started = f.expands = True
+            stack.append(Frame("paren", arith=text[i + 2:i + 3] == "("))
+            i += 2
+        elif c == "`":
+            f.started = f.expands = True
+            stack.append(Frame("tick"))
+            i += 1
+        elif c in (" ", "\t", "\r"):
+            end_word(f)
+            i += 1
+        elif c == "\n":
+            end_word(f)
+            line_reads_shell = reads_shell_input(f.words)
+            end_segment(f, out)
+            i += 1
+            for delimiter, strip_tabs, quoted, runs_shell, request_words in f.heredocs:
+                body, i = read_heredoc(text, i, delimiter, strip_tabs)
+                if runs_shell or line_reads_shell:
+                    out.extend(scan(body))
+                if not quoted:
+                    out.extend(scan(body, heredoc_body=True))
+                if request_words is not None:
+                    out.append(request_words + [body])
+            f.heredocs = []
+        elif c == "#" and not f.started:
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif c in (";", "|"):
+            end_segment(f, out)
+            i += 1
+        elif c == "&" and nxt != ">":
+            end_segment(f, out)
+            i += 1
+        elif c == "(":
+            end_segment(f, out)
+            f.depth += 1
+            i += 1
+        elif c == ")":
+            end_segment(f, out)
+            if f.depth:
+                f.depth -= 1
+            elif f.kind == "paren":
+                stack.pop()
+            i += 1
+        elif c == "<" and nxt == "<" and text[i + 2:i + 3] != "<" and not f.arith:
+            end_word(f)
+            j = i + 2
+            strip_tabs = text[j:j + 1] == "-"
+            j += strip_tabs
+            while j < n and text[j] in (" ", "\t"):
+                j += 1
+            delimiter, quoted, i = parse_heredoc_delimiter(text, j)
+            # Decide here, where f.words is this command's own words, whether it reads a request body:
+            # a later |, ; or & clears f.words before the body is read at the newline.
+            request_words = list(f.words) if reads_request_body(f.words) else None
+            f.heredocs.append((delimiter, strip_tabs, quoted, reads_shell_input(f.words), request_words))
+        elif (c in ("<", ">") and not f.arith) or (c == "&" and nxt == ">"):
+            if f.started and "".join(f.cur).isdigit():
+                f.cur, f.started = [], False
+            else:
+                end_word(f)
+            j = i + (c == "&")
+            while j < n and text[j] in ("<", ">"):
+                j += 1
+            j += text[j:j + 1] in ("&", "|")
+            if text[j:j + 1] != "(":
+                f.skip_word = "here" if text[i:j] == "<<<" else "skip"
+            i = j
+        else:
+            f.cur.append(c)
+            f.started = True
+            i += 1
+    for f in reversed(stack):
+        end_segment(f, out)
+    return out
+
+
+def is_assignment(word):
+    name, eq, _ = word.partition("=")
+    return bool(eq) and name.replace("_", "a").isalnum() and not name[0].isdigit()
+
+
+def split_prefix(words):
+    env, i = {}, 0
+    while i < len(words):
+        if is_assignment(words[i]):
+            name, _, value = words[i].partition("=")
+            env[name] = value
+        elif words[i] and words[i] not in KEYWORDS:  # "" is a substitution that may expand to nothing
+            break
+        i += 1
+    return env, words[i:]
+
+
+def is_default_metro_port(word):
+    if any(ch.isspace() for ch in word):
+        return False
+    k = word.find("8081")
+    while k >= 0:
+        if (k == 0 or word[k - 1] in (":", "=") or word[:k] == "-p") and not word[k + 4:k + 5].isalnum():
+            return True
+        k = word.find("8081", k + 1)
+    return False
+
+
+def uses_put(words):
+    for i, w in enumerate(words):
+        if w in ("-X", "--method", "--request") and words[i + 1:i + 2] and words[i + 1].upper() == "PUT":
+            return True
+        if w == "PUT" or w.upper() in ("-XPUT", "-X=PUT", "--METHOD=PUT", "--REQUEST=PUT"):
+            return True
+    return False
+
+
+def is_merge_endpoint(word):
+    _, found, tail = word.partition("/pulls/")
+    parts = tail.split("/")
+    return bool(found) and len(parts) > 1 and parts[1].split("?")[0] == "merge"
+
+
+def judge_request(words):
+    if uses_put(words) and any(is_merge_endpoint(w) for w in words):
+        raise Block("api-merge", "PUT .../pulls/N/merge bypasses the merge gate; leave the merge to the owner")
+    if any("mergePullRequest" in w or ("repos/" in w and w.partition("?")[0].rstrip("/").endswith("/merges"))
+           for w in words):
+        raise Block("api-merge", "merging through the API bypasses the merge gate; leave the merge to the owner")
+
+
+def judge_gh(words):
+    args = words[1:]
+    if "pr" in args and "merge" in args[args.index("pr"):] and any(a.startswith("--admin") for a in args):
+        raise Block("gh-pr-merge-admin", "gh pr merge --admin bypasses branch protection and required reviews; "
+                    "merge without --admin once the gate is green, or leave the merge to the owner")
+    if "api" in args:
+        judge_request(words)
+
+
+def current_branch(directory):
+    import subprocess  # lazy: about 20 ms of start-up that only a push needs
+
+    done = subprocess.run(["git", "-C", directory, "symbolic-ref", "--short", "-q", "HEAD"], capture_output=True,
+                          text=True, stdin=subprocess.DEVNULL, timeout=GIT_SECONDS)
+    if done.returncode == NOT_A_REPOSITORY:
+        return None
+    if done.returncode:
+        raise Block("push-main", "a push naming no branch cannot be judged on a detached HEAD; "
+                    "push your feature branch by name")
+    return done.stdout.strip()
+
+
+def judge_push(args, directory, config_injected=False):
+    positional, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            positional += args[i + 1:]
+            break
+        if a.startswith("-"):
+            if a in ("--all", "--mirror", "--branches"):
+                raise Block("push-main", "%s pushes every branch including main; push your feature branch by name" % a)
+            i += 1 + (a in PUSH_OPTIONS_WITH_VALUE)
+        else:
+            positional.append(a)
+            i += 1
+    refspecs = positional[1:]
+    for spec in refspecs:
+        ref = spec.lstrip("+")
+        dest = ref.rpartition(":")[2]
+        for prefix in ("refs/", "heads/"):  # a dest resolves to refs/heads/<name>, however abbreviated
+            dest = dest[len(prefix):] if dest.startswith(prefix) else dest
+        if ref == ":" or dest in PROTECTED_BRANCHES or dest.endswith("*"):
+            raise Block("push-main", "pushing to main (or a refspec that can include it) is not allowed; "
+                        "push a feature branch and open a PR")
+    # A refspec with no explicit destination (no colon) is mapped through remote.<r>.push or the
+    # upstream branch, both of which injected config can point at main; only a src:dst pins the dest.
+    if config_injected and (not refspecs or any(":" not in spec.lstrip("+") for spec in refspecs)):
+        raise Block("push-main", "injected git config (-c, --config-env, GIT_CONFIG*, an alternate "
+                    "HOME/GIT_DIR) can redirect a push with no explicit src:dst refspec to main; "
+                    "push with an explicit <src>:<feature-branch> refspec")
+    names_head = any(spec.lstrip("+") in ("HEAD", "@") for spec in refspecs)
+    if CWD_IS_COMMAND_DIR and directory and (names_head or not (refspecs or "--tags" in args)):
+        if current_branch(directory) in PROTECTED_BRANCHES:
+            raise Block("push-main", "this pushes the checked-out branch, which is main; "
+                        "push a feature branch and open a PR")
+
+
+def judge_worktree_add(args, directory):
+    i, path = 0, None
+    while i < len(args) and path is None:
+        if args[i] in ("-b", "-B", "--reason"):
+            i += 2
+        elif args[i].startswith("-"):
+            i += 1
+        else:
+            path = args[i]
+    if path is None:
+        return
+    parts = os.path.normpath(os.path.join(directory or "", path)).split("/")
+    if ".worktrees" not in parts[:-1]:
+        raise Block("worktree-outside", "git worktree add must create <repo>/.worktrees/<name>, "
+                    "spelled out literally; a path outside .worktrees/ is not allowed")
+
+
+def judge_git(words, directory, env=None):
+    # Config set on the command (-c, --config-env, --git-dir) or in the environment (GIT_CONFIG*, or an
+    # alternate HOME/XDG_CONFIG_HOME/GIT_DIR/GIT_COMMON_DIR that points git at a different config file)
+    # can redirect a push whose destination is not an explicit refspec, without it ever being a refspec.
+    config_injected = any(k.startswith("GIT_CONFIG") or k in CONFIG_REDIRECT_ENV for k in (env or {}))
+    i = 1
+    while i < len(words) and words[i].startswith("-"):
+        if words[i] == "-c" or words[i].startswith(("--config-env", "--git-dir")):
+            config_injected = True
+        if words[i] == "-C" and i + 1 < len(words):
+            directory = os.path.join(directory or "", words[i + 1])
+        i += 1 + (words[i] in GIT_OPTIONS_WITH_VALUE or words[i] == "-C")
+    sub, args = (words[i], words[i + 1:]) if i < len(words) else ("", [])
+    if sub == "push":
+        judge_push(args, directory, config_injected)
+    elif sub == "worktree" and args[:1] == ["add"]:
+        judge_worktree_add(args[1:], directory)
+
+
+def judge_adb(words, env):
+    i, serial = 1, env.get("ANDROID_SERIAL")
+    while i < len(words) and words[i].startswith("-"):
+        if words[i] in ("-s", "-t"):
+            serial = words[i + 1] if i + 1 < len(words) else ""
+        i += 2 if words[i] in ("-s", "-t", "-H", "-P", "-L", "--one-device") else 1
+    if serial == DEFAULT_SERIAL:
+        raise Block("adb-default-serial", "emulator-5554 is the shared default emulator; "
+                    "target the serial you provisioned with adb -s")
+    if serial is None and (words[i] if i < len(words) else "") not in ADB_WITHOUT_DEVICE:
+        raise Block("adb-no-serial", "adb without -s drives whichever device answers, which may be another "
+                    "agent's; pass -s <your serial>")
+
+
+def judge_idb(words, env):
+    args = [w for k, w in enumerate(words[1:], 1)
+            if not w.startswith("-") and words[k - 1] not in IDB_OPTIONS_WITH_VALUE]
+    sub = args[0] if args else ""
+    if (sub in IDB_WITHOUT_TARGET or "IDB_UDID" in env or (sub in IDB_TARGET_ARGUMENT and len(args) > 1)
+            or any(w in ("-h", "--help", "--udid") or w.startswith("--udid=") for w in words)):
+        return
+    raise Block("idb-no-udid", "idb without --udid drives whichever simulator it finds, possibly another agent's; "
+                "pass --udid <your UDID>")
+
+
+def judge_kill(words):
+    args = words[1:]
+    # Allowlist: every word must be a plain literal. A substitution (even one that expands to nothing or
+    # splits into extra words), variable, job spec or glob in any position can reach other agents' processes.
+    if not all(not isinstance(a, Expanded) and re.fullmatch(r"--|-?[A-Za-z0-9]+", a) for a in args):
+        raise Block("kill-by-pattern", "kill takes explicit numeric PIDs you started; a variable, "
+                    "substitution, job spec, 0 or -1 can hit other agents' processes")
+    if args[:1] in (["-l"], ["-L"]):
+        return
+    # Only the first argument can be a signal option; everything after it is a target.
+    if args[:1] and args[0].startswith("-") and args[0] != "--":
+        args = args[2:] if args[0] in KILL_OPTIONS_WITH_VALUE else args[1:]
+    targets = args[1:] if args[:1] == ["--"] else args
+    # A negative number is a process group; 0 and -1 reach every process you own, however padded.
+    # zsh's builtin kill narrows the PID to 32 bits, so 4294967295 is -1 and 4294967296 is 0.
+    if not targets or not all(re.fullmatch(r"-?[0-9]+", t) and -KILL_PID_LIMIT < int(t) < KILL_PID_LIMIT
+                              for t in targets) or any(int(t) in (0, -1) for t in targets):
+        raise Block("kill-by-pattern", "kill takes explicit numeric PIDs you started; a variable, "
+                    "substitution, job spec, 0 or -1 can hit other agents' processes")
+
+
+def judge_shell(words, directory, depth):
+    j = 1
+    while j < len(words):
+        w = words[j]
+        if w in ("-o", "+o", "-O", "+O", "--rcfile", "--init-file"):
+            j += 2
+        elif w == "--" or not w.startswith(("-", "+")):
+            return
+        elif not w.startswith("--") and "c" in w[1:]:
+            if j + 1 < len(words):
+                judge_text(words[j + 1], directory, depth + 1)
+            return
+        else:
+            j += 1
+
+
+def judge_command(words, directory, depth, inherited=None):
+    env, words = split_prefix(words)
+    env = dict(inherited or {}, **env)
+    if not words:
+        return
+    name = command_name(words[0])
+    if name in SHELLS:
+        judge_shell(words, directory, depth)
+    elif name == "eval":
+        args = words[2:] if words[1:2] == ["--"] else words[1:]
+        judge_text(" ".join(args), directory, depth + 1)
+    elif name == "trap" and len(words) > 1:
+        judge_text(words[1], directory, depth + 1)
+    elif name == "gh":
+        judge_gh(words)
+    elif name in HTTP_CLIENTS:
+        judge_request(words)
+    elif name == "git":
+        judge_git(words, directory, env)
+    elif name == "adb":
+        judge_adb(words, env)
+    elif name == "emulator" and ("-avd" in words or any(w.startswith("@") for w in words[1:])):
+        raise Block("emulator-avd", "booting an emulator by hand can collide with other agents; "
+                    "provision your own with iso_android_up")
+    elif name == "idb":
+        judge_idb(words, env)
+    elif name in PATTERN_KILLERS:
+        raise Block("kill-by-pattern", "pkill/killall match by name or pattern and can hit other agents' "
+                    "processes; kill the explicit PID you started")
+    elif name == "kill":
+        judge_kill(words)
+    elif (name in ("xcrun", "simctl") and ("booted" in words or "all" in words)
+          and (name == "simctl" or "simctl" in words)
+          and words[(0 if name == "simctl" else words.index("simctl")) + 1:][:1] != ["list"]):
+        raise Block("simctl-booted", "'booted' and 'all' reach simulators that may be another agent's; "
+                    "target your own UDID")
+
+
+def command_starts(words):
+    starts = []
+    for k in range(1, len(words)):
+        if command_name(words[k]) in JUDGED:
+            first = k
+            while first > 1 and is_assignment(words[first - 1]):
+                first -= 1
+            starts.append(first)
+    return starts
+
+
+def judge_words(words, directory, depth):
+    env, rest = split_prefix(words)
+    wrapped = bool(rest) and command_name(rest[0]) in WRAPPERS and not (
+        command_name(rest[0]) == "command" and rest[1:2] in (["-v"], ["-V"]))
+    exempt = bool(rest) and not wrapped and command_name(rest[0]) in PORT_EXEMPT and "" not in words[:len(words) - len(rest)] and not rest[0].startswith("=")
+    if not exempt and any(is_default_metro_port(w) for w in words):
+        raise Block("port-8081", "8081 is the shared default Metro port; use the port iso-runtime assigned")
+    if wrapped:
+        starts = command_starts(rest)
+        if len(starts) > MAX_PROBES:
+            raise Block("too-many-commands", "more than %d commands follow a wrapper such as env or xargs; "
+                        "split the command up" % MAX_PROBES)
+        for k in starts:
+            judge_command(rest[k:], directory, depth, env)
+    judge_command(words, directory, depth)
+
+
+def judge_text(text, directory, depth=0):
+    if depth > MAX_DEPTH:
+        raise Block("nesting-too-deep", "shell commands nested more than %d levels cannot be judged" % MAX_DEPTH)
+    for words in scan(text):
+        judge_words(words, directory, depth)
+
+
+def block(rule, why):
+    sys.stderr.write("agent-guard: BLOCKED [%s] %s\n" % (rule, why))
+    sys.exit(2)
+
+
+def main():
+    global CWD_IS_COMMAND_DIR
+    try:
+        payload = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+    except ValueError:
+        block("bad-input", "hook input is not valid JSON")
+    if not isinstance(payload, dict) or not isinstance(payload.get("tool_name"), str):
+        block("bad-input", "hook input has no tool_name")
+    if payload["tool_name"] != "Bash":
+        return
+    tool_input = payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        block("bad-input", "Bash call without a command string")
+    cwd = payload.get("cwd")
+    tool_use_id = payload.get("tool_use_id")
+    CWD_IS_COMMAND_DIR = isinstance(tool_use_id, str) and tool_use_id.startswith("toolu_")
+    try:
+        judge_text(command, cwd if isinstance(cwd, str) and cwd.startswith("/") else None)
+    except Block as b:
+        block(b.rule, b.why)
+
+
+try:
+    main()
+except Exception as exc:
+    block("internal-error", "%s while judging the command; simplify it and retry" % type(exc).__name__)
+PY
+[ -n "${PROGRAM:-}" ] \
+  || { echo "agent-guard: BLOCKED [launcher-failed] could not load the parser (no temp file for the here-document?)" >&2; exit 2; }
+exec python3 -I -S -W ignore -c "$PROGRAM"
