@@ -10,8 +10,8 @@ Every change lands as a pull request.
   any finding that is not listed, with a reason, in [`docs/publish-allowlist.json`](docs/publish-allowlist.json).
   An allowlist entry is the digest of one exact line, so editing that line needs a new entry.
 - **The gate is vendored:** `scripts/publish_gate.py` is a verbatim copy of `scripts/publish_gate.py` from
-  the Lattice repository at commit `8644255148818f4bb97c65aed0f9f9acc5f10944`, sha256
-  `573a174dc4d92323acaaaa369ffad22e02d146a80afed3750377118492c68831`. Change it only by re-copying a newer
+  the Lattice repository at commit `76fa7bdf68408e99b1b76fe49de9ffc26d95b488`, sha256
+  `0e4acfda1f44dd5fb067893567a202ee21740d5169c344e903c3cfd1d46c809d`. Change it only by re-copying a newer
   upstream version and updating this note.
 - **Add a skill:** see [Adding a skill](README.md#adding-a-skill).
 
