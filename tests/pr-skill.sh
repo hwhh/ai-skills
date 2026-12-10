@@ -109,7 +109,10 @@ pass "every block that posts text runs name-guard first (reply via pr-thread)"
 # The sign-off is plain commands on purpose: a compound line matches no permission rule, and each
 # such sign-off then waits on a per-call judgment that refuses some of them.
 signoff="$(awk '/^## Sign-off$/ { on = 1; next } on && /^## / { exit } on && /^    / { sub(/^    /, ""); print }' "$GH_MD")"
-[ "$(sed -n '1s/ .*//p' <<<"$signoff")" = scripts/name-guard ] || fail "the sign-off does not start with name-guard: $signoff"
+case "$signoff" in
+  "scripts/name-guard --stdin < "*$'\n'"gh pr comment "*$'\n'"gh api "*) ;;
+  *) fail "the sign-off is not name-guard, then the comment, then the status: $signoff" ;;
+esac
 posts="$(sed 1d <<<"$signoff")"
 [ "$(grep -c '^gh pr comment .* --attach ' <<<"$posts")" -eq 1 ] || fail "the sign-off comment does not attach images: $posts"
 context="$(sed -n 's/^EVIDENCE_CONTEXT=//p' "$ROOT/scripts/pr-ready")"
