@@ -65,14 +65,13 @@ The lead may publish for T0/T1 after independently doing the assigned checks.
 
 - The comment holds: criterion -> artifact, bad-input results, focused check commands and exits, CI
   gate result and run link, `xreview` dispositions, and the running build sha. Inspect every artifact.
-- Screenshots and other images go inline in this comment: pass the files to `pr-evidence`, which
-  commits them to `refs/evidence/` in the PR's own repository and embeds them. Synthetic data
-  only: a public repository's images are public. `evidence-dir` restores the saved artifact directory.
-- `pr-evidence <owner/repo#N> <full 40-char sha> <evidence.md> [image...]` appends the images and
-  `verdict: verified @ <sha>`, posts the comment, then posts the `evidence/verified` success status
-  on that sha with the comment URL as `target_url`. Run it as one plain command with literal
-  arguments, nothing before or after it (no `cd`, variables, pipes or `bash -c`): a permission
-  rule can allow `pr-evidence`, and a compound line matches none.
+- Screenshots and other images go inline in this comment with `gh pr comment --attach`: they are
+  uploaded to the comment itself, so a private repository's images stay private. Synthetic data
+  only. `evidence-dir` restores the saved artifact directory.
+- Sign off with the three plain commands under Sign-off in gh.md, each its own call, never joined
+  into one line: guard the file, post it with the line `verdict: verified @ <full 40-char sha>`
+  and its images, then post the `evidence/verified` success status on that sha with the comment
+  URL as `target_url`.
   `pr-ready` requires the linked comment on this PR, with that verdict and newer than the commit.
 - A push requires fresh CI and review of the delta. Re-verify affected rows and mark each row whose
   evidence still applies "unchanged since <sha>". Check consumers and dependencies before carrying a

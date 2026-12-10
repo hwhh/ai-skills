@@ -70,7 +70,7 @@ need one after image; comparative claims, visual regressions and high-risk state
 also need `before-*` from the base revision, captured before editing. Reuse the device and warm
 bundler for ordinary visual work; reset or recreate it when retained state (auth, cache, money,
 permissions) is part of the claim. Do not build a preview harness or second device without an
-unanswered risk. Shots reach the PR inline, as image arguments to the verifier's `pr-evidence` call (see **pr**); synthetic data only. You enforce this
+unanswered risk. Shots reach the PR inline: the verifier attaches them to the evidence comment with `gh pr comment --attach` (see **pr**); synthetic data only. You enforce this
 yourself: by the time CI nudges or a reviewer objects, it is too late.
 
 ## Use it

@@ -33,10 +33,21 @@ else EVIDENCE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-pr-evidence.XXXXXX")"; fi
 mkdir -p "$EVIDENCE_DIR" && echo "$EVIDENCE_DIR"
 ```
 
-Sign-off, non-writer verifier only: `pr-evidence owner/repo#N <verified head, full 40 chars> <evidence.md> [image...]`
-from repo root, as one plain command with literal arguments and nothing before or after it. It runs
-name-guard, commits the images to `refs/evidence/pr-N/` in that repository, posts the comment with
-them inline and the verdict line last, sets `evidence/verified` and prints the comment URL.
+## Sign-off
+
+Non-writer verifier only. Not a block: three plain commands with literal values, each its own call
+with nothing before or after it (no `cd`, variables, pipes or `bash -c`). A permission rule matches
+a plain `gh` command and never a compound line. The evidence file holds the line
+`verdict: verified @ <full 40-char head sha>`.
+
+    scripts/name-guard --stdin < <evidence.md>
+    gh pr comment <N> --repo <owner/repo> --body-file <evidence.md> --attach <image>
+    gh api repos/<owner/repo>/statuses/<sha> -f state=success -f context=evidence/verified -f target_url=<comment-url>
+
+Run the guard where the repo ships it; a hit or an error blocks the post. `--attach` (repeatable,
+gh 2.105 or newer) uploads an image or video to the comment itself: `![alt](./shot.png)` in the
+file is rewritten to the upload, and a file the text does not reference is appended. The comment
+command prints the URL the status links.
 
 ## Wait and decide
 
