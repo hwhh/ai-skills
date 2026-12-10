@@ -44,8 +44,8 @@ a plain `gh` command and never a compound line. The evidence file holds the line
     gh pr comment <N> --repo <owner/repo> --body-file <evidence.md> --attach <image>
     gh api repos/<owner/repo>/statuses/<sha> -f state=success -f context=evidence/verified -f target_url=<comment-url>
 
-Run the guard where the repo ships it; a hit or an error blocks the post. `--attach` (repeatable,
-gh 2.105 or newer) uploads an image or video to the comment itself. Reference every attachment in
+Run the guard where the repo ships it; a hit or an error blocks the post. `--attach` (one per
+image, none for text-only evidence; gh 2.105 or newer) uploads an image or video to the comment itself. Reference every attachment in
 the file as `![alt](./shot.png)`: the reference is rewritten to the upload, and the guard then
 covers its name and alt text (an unreferenced file is appended under its filename, unguarded).
 The comment command prints the URL the status links.
