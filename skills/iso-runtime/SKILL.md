@@ -70,7 +70,7 @@ need one after image; comparative claims, visual regressions and high-risk state
 also need `before-*` from the base revision, captured before editing. Reuse the device and warm
 bundler for ordinary visual work; reset or recreate it when retained state (auth, cache, money,
 permissions) is part of the claim. Do not build a preview harness or second device without an
-unanswered risk. Embed shots in the PR with `iso_publish` (see **pr**) only when a project authorizes an evidence repo (`ISO_EVIDENCE_REPO`); otherwise publish none and keep the local artifact paths and tables. You enforce this
+unanswered risk. Shots reach the PR inline, as image arguments to the verifier's `pr-evidence` call (see **pr**); synthetic data only. You enforce this
 yourself: by the time CI nudges or a reviewer objects, it is too late.
 
 ## Use it
@@ -177,7 +177,7 @@ Per-project specifics (quirks, seed commands, logins) live in that project's `CL
   mount a route as stack-root and mis-render the header.
 - **Keep idb's child environment restricted.** `iso_idb_up` and `_iso_idb` launch with only
   process settings and the computed `DEVELOPER_DIR`; companions log their environment. Never
-  publish `$ISO_EVIDENCE/companion.log`, even sanitized: `iso_publish` is public.
+  post `$ISO_EVIDENCE/companion.log`, even sanitized.
 
 ## macOS 27 / Xcode 27: what broke and what `iso_init` already handles
 

@@ -99,12 +99,14 @@ for fault in stale dirty writer; do
 done
 pass "the publication contract rejects stale results, dirty worktrees and writer sign-off"
 
-for name in create comment evidence; do
+for name in create comment; do
   has 'scripts/name-guard' "$(block "$name")" || fail "the $name block does not run name-guard"
 done
 has 'pr-thread reply' "$(block reply)" || fail "the reply block does not use pr-thread"
-has 'scripts/name-guard' "$(cat "$ROOT/scripts/pr-thread")" || fail "pr-thread does not run name-guard"
-pass "every block that posts text runs name-guard first (reply via pr-thread)"
+for tool in pr-thread pr-evidence; do
+  has 'scripts/name-guard' "$(cat "$ROOT/scripts/$tool")" || fail "$tool does not run name-guard"
+done
+pass "everything that posts text runs name-guard first (reply via pr-thread, sign-off via pr-evidence)"
 
 # ---- mocks ---------------------------------------------------------------------------------
 
@@ -124,12 +126,13 @@ ln -s "$ROOT/scripts/name-guard" "$REPO_DIR/scripts/name-guard"
 # FAKE_GH_NULLPR=1 makes GraphQL answer a null pullRequest with exit 0.
 cat > "$BIN/gh" <<'EOF'
 #!/usr/bin/env bash
-paginate=0 query="" jqx=""
+paginate=0 query="" jqx="" input=""
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
   case "${args[i]}" in
     --paginate) paginate=1 ;;
     --jq) jqx=${args[i + 1]} ;;
+    --input) input=${args[i + 1]} ;;
     -f | -F) case "${args[i + 1]}" in query=*) query=${args[i + 1]#query=} ;; esac ;;
   esac
 done
@@ -139,7 +142,12 @@ case "$*" in
   "pr create "*) log "$*"; echo https://example.test/pull/1; exit 0 ;;
   "pr comment "*) log "$*"; cat "${@: -1}" > "$FAKE_LOG.body"; echo https://example.test/pull/1#c1; exit 0 ;;
   "pr merge "*) log "$*"; exit 0 ;;
-  "api user "*) echo agent; exit 0 ;;
+  "api user "*) jq -rc "$jqx" <<<'{"login":"agent","id":42}'; exit 0 ;;
+  "api repos/"*"/git/blobs "*)
+    [ -z "${FAKE_GH_REJECT:-}" ] || { echo "HTTP 422: synthetic rejection" >&2; exit 1; }
+    log "$*"; cp "$input" "$FAKE_LOG.blob"; echo 3333333333333333333333333333333333333333; exit 0 ;;
+  "api repos/"*"/git/trees "*) log "$*"; cp "$input" "$FAKE_LOG.tree"; echo 4444444444444444444444444444444444444444; exit 0 ;;
+  "api repos/"*"/git/commits "*) log "$*"; cp "$input" "$FAKE_LOG.commit"; echo 2222222222222222222222222222222222222222; exit 0 ;;
 esac
 if [ "$1" = api ] && [ "${2:-}" = graphql ]; then
   [ -z "${FAKE_GH_MISSING:-}" ] || missing
@@ -252,16 +260,60 @@ expect_code 0 "a clean comment"
 logged "pr comment 7 --repo acme/widgets --body-file $WORK/clean.md" || fail "comment not posted: $(cat "$LOG")"
 pass "comments are scanned before they are posted"
 
-run evidence "$REPO_DIR" SHA="$SHA" FILE="$WORK/dirty.md"
+# sign ARGS...: scripts/pr-evidence as an agent runs it, from a repo that ships name-guard
+sign() {
+  : > "$LOG"
+  code=0
+  out="$(cd "$REPO_DIR" && env -u CI PATH="$BIN:$PATH" FAKE_LOG="$LOG" AI_SKILLS_DENYLIST="$WORK/denylist" \
+    "$ROOT/scripts/pr-evidence" "$@" 2>&1)" || code=$?
+}
+COMMIT=2222222222222222222222222222222222222222
+STATUS="api repos/acme/widgets/statuses/$SHA -f state=success -f context=evidence/verified -f target_url=https://example.test/pull/1#c1"
+
+sign "acme/widgets#7" "$SHA" "$WORK/dirty.md"
 expect_nonzero "a denylisted word in the evidence"
 [ ! -s "$LOG" ] || fail "evidence reached gh after a hit: $(cat "$LOG")"
-run evidence "$REPO_DIR" SHA="$SHA" FILE="$WORK/clean.md"
+sign "acme/widgets#7" "$SHA" "$WORK/clean.md"
 expect_code 0 "clean evidence"
-logged "api repos/acme/widgets/statuses/$SHA -f state=success -f context=evidence/verified -f target_url=https://example.test/pull/1#c1" \
-  || fail "the evidence/verified status was not set on the verified sha: $(cat "$LOG")"
+logged "$STATUS" || fail "the evidence/verified status was not set on the verified sha: $(cat "$LOG")"
 [ "$(grep -n 'pr comment' "$LOG" | cut -d: -f1)" -lt "$(grep -n 'statuses' "$LOG" | cut -d: -f1)" ] || fail "status posted before the comment"
 [ "$(tail -n 1 "$LOG.body")" = "verdict: verified @ $SHA" ] || fail "the evidence comment lacks the verdict line: $(cat "$LOG.body")"
+if logged "git/"; then fail "evidence without images wrote to the repository: $(cat "$LOG")"; fi
 pass "evidence is a comment ending in the verdict line, then the evidence/verified status on the verified sha"
+
+# 1.3 MB: as one argument its base64 would exceed ARG_MAX (1 MiB on macOS).
+{ printf '\x89PNG\r\n\x1a\n'; head -c 1300000 /dev/urandom; } > "$WORK/after-login.png"
+sign "acme/widgets#7" "$SHA" "$WORK/clean.md" "$WORK/after-login.png"
+expect_code 0 "evidence with a screenshot"
+jq -r .content "$LOG.blob" | base64 --decode | cmp -s - "$WORK/after-login.png" || fail "the upload did not carry the exact image bytes"
+jq -e '.tree == [{path: "after-login.png", mode: "100644", type: "blob", sha: "3333333333333333333333333333333333333333"}]' \
+  "$LOG.tree" >/dev/null || fail "the image is not the tree: $(cat "$LOG.tree")"
+jq -e '.parents == [] and .author.email == "42+agent@users.noreply.github.com" and .committer == .author' \
+  "$LOG.commit" >/dev/null || fail "the evidence commit is not a root commit by the noreply identity: $(cat "$LOG.commit")"
+logged "api repos/acme/widgets/git/refs -f ref=refs/evidence/pr-7/$COMMIT -f sha=$COMMIT" || fail "no evidence ref in the PR's repository: $(cat "$LOG")"
+has "![after-login.png](https://github.com/acme/widgets/blob/$COMMIT/after-login.png?raw=true)" "$(cat "$LOG.body")" \
+  || fail "the comment does not embed the image by commit sha: $(cat "$LOG.body")"
+[ "$(tail -n 1 "$LOG.body")" = "verdict: verified @ $SHA" ] || fail "images displaced the verdict line: $(tail -n 3 "$LOG.body")"
+logged "$STATUS" || fail "no status after a comment with images"
+pass "images go to refs/evidence/pr-N in the PR's own repository and are embedded by commit sha"
+
+printf 'not an image\n' > "$WORK/notes.png"
+cp "$WORK/after-login.png" "$WORK/has space.png"
+for bad in "$WORK/absent.png" "$WORK/notes.png" "$WORK/has space.png"; do
+  sign "acme/widgets#7" "$SHA" "$WORK/clean.md" "$WORK/after-login.png" "$bad"
+  expect_nonzero "evidence with ${bad##*/}"
+  [ ! -s "$LOG" ] || fail "${bad##*/} reached gh: $(cat "$LOG")"
+done
+sign "acme/widgets#7" "${SHA:0:7}" "$WORK/clean.md"
+expect_code 2 "a short sha"
+[ ! -s "$LOG" ] || fail "a short sha reached gh: $(cat "$LOG")"
+pass "a missing file, a non-image, an unsafe name or a short sha is refused before anything reaches GitHub"
+
+FAKE_GH_REJECT=1 sign "acme/widgets#7" "$SHA" "$WORK/clean.md" "$WORK/after-login.png"
+expect_nonzero "a rejected upload"
+has "HTTP 422: synthetic rejection" "$out" || fail "the upload error was hidden: $out"
+if logged "pr comment" || logged "statuses"; then fail "a sign-off was posted after a failed upload: $(cat "$LOG")"; fi
+pass "a rejected upload is reported and nothing is signed off"
 
 printf 'Fixed in abc1234; the test failed before and passes now.\n' > "$WORK/reply.md"
 ln -sf "$ROOT/scripts/pr-thread" "$BIN/pr-thread"

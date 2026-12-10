@@ -6,7 +6,7 @@ description: Open a PR with evidence, work it to `pr-ready` exit 0, then merge i
 # pr — open the PR, work it to `pr-ready` exit 0, merge
 
 `/pr <n>` (Codex `$pr <n>`) drives an open PR; with no PR yet, start at 1. Runnable commands are
-the named blocks in [references/gh.md](references/gh.md) (`create`, `evidence`, `threads`, ...).
+the named blocks in [references/gh.md](references/gh.md) (`create`, `comment`, `threads`, ...).
 Each block is its own `bash` call: variables do not carry over, and a block ends with `exit`.
 
 ## Contract
@@ -65,12 +65,14 @@ The lead may publish for T0/T1 after independently doing the assigned checks.
 
 - The comment holds: criterion -> artifact, bad-input results, focused check commands and exits, CI
   gate result and run link, `xreview` dispositions, and the running build sha. Inspect every artifact.
-- Screenshots are published with `iso_publish` (see **iso-runtime**) only to the repo the project
-  authorizes, synthetic data only, and embedded in this comment. `evidence-dir` restores the saved
-  artifact directory. Without an authorized evidence repo (`ISO_EVIDENCE_REPO` unset), use tables
-  and the local artifact directory in the comment.
-- `evidence` appends `verdict: verified @ <full 40-char sha>` to the comment, posts it, then posts
-  the `evidence/verified` success status on that sha with the comment URL as `target_url`.
+- Screenshots and other images go inline in this comment: pass the files to `pr-evidence`, which
+  commits them to `refs/evidence/` in the PR's own repository and embeds them. Synthetic data
+  only: a public repository's images are public. `evidence-dir` restores the saved artifact directory.
+- `pr-evidence <owner/repo#N> <full 40-char sha> <evidence.md> [image...]` appends the images and
+  `verdict: verified @ <sha>`, posts the comment, then posts the `evidence/verified` success status
+  on that sha with the comment URL as `target_url`. Run it as one plain command with literal
+  arguments, nothing before or after it (no `cd`, variables, pipes or `bash -c`): a permission
+  rule can allow `pr-evidence`, and a compound line matches none.
   `pr-ready` requires the linked comment on this PR, with that verdict and newer than the commit.
 - A push requires fresh CI and review of the delta. Re-verify affected rows and mark each row whose
   evidence still applies "unchanged since <sha>". Check consumers and dependencies before carrying a

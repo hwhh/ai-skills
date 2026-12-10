@@ -33,17 +33,10 @@ else EVIDENCE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-pr-evidence.XXXXXX")"; fi
 mkdir -p "$EVIDENCE_DIR" && echo "$EVIDENCE_DIR"
 ```
 
-```bash evidence
-# Non-writer verifier only. Needs: REPO, N, SHA (verified head, full 40 chars), FILE (evidence).
-set -euo pipefail
-guard() { if [ -x scripts/name-guard ]; then scripts/name-guard --stdin; else cat >/dev/null; fi; }
-guard < "$FILE" || exit 1
-body=$(mktemp)
-{ cat "$FILE"; printf '\nverdict: verified @ %s\n' "$SHA"; } > "$body"
-url=$(gh pr comment "$N" --repo "$REPO" --body-file "$body")
-gh api "repos/$REPO/statuses/$SHA" -f state=success -f context=evidence/verified \
-  -f target_url="$url" -f description="verified at ${SHA:0:7}" --silent
-```
+Sign-off, non-writer verifier only: `pr-evidence owner/repo#N <verified head, full 40 chars> <evidence.md> [image...]`
+from repo root, as one plain command with literal arguments and nothing before or after it. It runs
+name-guard, commits the images to `refs/evidence/pr-N/` in that repository, posts the comment with
+them inline and the verdict line last, sets `evidence/verified` and prints the comment URL.
 
 ## Wait and decide
 

@@ -581,37 +581,6 @@ iso_shot() {  # iso_shot <name>  — capture to $ISO_EVIDENCE (a tmp dir), echo 
   _iso_simctl io "$ISO_UDID" screenshot "$out" && echo "$out"
 }
 
-# iso_publish <png> [name] — upload a screenshot so it renders INLINE in a PR body.
-# Pushes to the evidence repo named by ISO_EVIDENCE_REPO=owner/repo (private-repo PRs don't
-# render private images, so it is usually PUBLIC) and echoes a raw URL you can drop into the
-# PR description as ![name](url). MOCK-DATA shots only. There is deliberately no default repo:
-# an unset variable must not publish a private project's screenshot somewhere public.
-iso_publish() {
-  local file="${1:?png path required}" name="${2:-$(basename "$1")}" repo="${ISO_EVIDENCE_REPO:-}"
-  local key="${ISO_TAG:-shot}/$(date +%s)-${name%.png}.png" body
-  [ -n "$repo" ] || {
-    echo "iso_publish: set ISO_EVIDENCE_REPO=owner/repo to the evidence repo authorized for this project" >&2
-    return 2
-  }
-  [ -f "$file" ] || { echo "iso_publish: no such file: $file" >&2; return 1; }
-  # The base64 body goes through a file: as one argument it exceeds ARG_MAX (1 MiB on macOS)
-  # for any screenshot over ~750 KB.
-  body="$(mktemp "${TMPDIR:-/tmp}/iso-publish.XXXXXX")" || return 1
-  python3 -c '
-import base64, json, sys
-with open(sys.argv[1], "rb") as source:
-    content = base64.b64encode(source.read()).decode()
-json.dump({"message": sys.argv[2], "content": content}, sys.stdout)
-' "$file" "evidence: ${key}" > "$body" || { rm -f "$body"; return 1; }
-  if gh api -X PUT "repos/${repo}/contents/${key}" --input "$body" >/dev/null; then
-    rm -f "$body"
-    echo "https://raw.githubusercontent.com/${repo}/main/${key}"
-  else
-    rm -f "$body"
-    echo "iso_publish failed — is ${repo} created + public, and gh authed?" >&2
-    return 1
-  fi
-}
 iso_oslog() {  # stream app oslog to a file in the background; arg1 = process name filter
   iso_touch
   _iso_spawn_group oslog "$ISO_EVIDENCE/oslog.txt" \

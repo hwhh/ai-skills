@@ -48,7 +48,7 @@ so live links never point at a disposable worktree.
 | `rules/global.md` | Always-on rules (at most 200 lines, 20 KB), linked to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. |
 | `agents/` | Claude subagents: `implementer` builds one briefed chunk, `reviewer` is a read-only verifier. |
 | `hooks/` | Keep unattended turns awake, block commands an agent must not run, log loaded instructions, flag an over-cap `MEMORY.md`. See [`hooks/README.md`](hooks/README.md). |
-| `scripts/` | Executables on `PATH`: `agent-gc`, `agent-wait`, `name-guard`, `plan-check`, `pr-ready`, `pr-thread` (reply to or resolve PR review threads), `run-limited`, `xreview`. |
+| `scripts/` | Executables on `PATH`: `agent-gc`, `agent-wait`, `name-guard`, `plan-check`, `pr-evidence` (post the verifier's evidence comment, images inline, and its status), `pr-ready`, `pr-thread` (reply to or resolve PR review threads), `run-limited`, `xreview`. |
 | `githooks/` | Git's `commit-msg` hook: rejects a message naming a denylisted term. |
 
 Every change lands as a PR. An agent merges only when `pr-ready` exits 0 and a verifier signs
