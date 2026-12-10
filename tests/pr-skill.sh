@@ -99,12 +99,27 @@ for fault in stale dirty writer; do
 done
 pass "the publication contract rejects stale results, dirty worktrees and writer sign-off"
 
-for name in create comment evidence; do
+for name in create comment; do
   has 'scripts/name-guard' "$(block "$name")" || fail "the $name block does not run name-guard"
 done
 has 'pr-thread reply' "$(block reply)" || fail "the reply block does not use pr-thread"
 has 'scripts/name-guard' "$(cat "$ROOT/scripts/pr-thread")" || fail "pr-thread does not run name-guard"
 pass "every block that posts text runs name-guard first (reply via pr-thread)"
+
+# The sign-off is plain commands on purpose: a compound line matches no permission rule, and each
+# such sign-off then waits on a per-call judgment that refuses some of them.
+signoff="$(awk '/^## Sign-off$/ { on = 1; next } on && /^## / { exit } on && /^    / { sub(/^    /, ""); print }' "$GH_MD")"
+case "$signoff" in
+  "scripts/name-guard --stdin < "*$'\n'"gh pr comment "*$'\n'"gh api "*) ;;
+  *) fail "the sign-off is not name-guard, then the comment, then the status: $signoff" ;;
+esac
+posts="$(sed 1d <<<"$signoff")"
+[ "$(grep -c '^gh pr comment .* --attach ' <<<"$posts")" -eq 1 ] || fail "the sign-off comment does not attach images: $posts"
+context="$(sed -n 's/^EVIDENCE_CONTEXT=//p' "$ROOT/scripts/pr-ready")"
+[ "$(grep -c "^gh api .*/statuses/.* -f state=success -f context=$context -f target_url=" <<<"$posts")" -eq 1 ] \
+  || fail "the sign-off status is not the $context that pr-ready demands: $posts"
+[ "$(grep -c . <<<"$posts")" -eq 2 ] && ! grep -qE '[;&|$`]' <<<"$posts" || fail "a sign-off post is not one plain gh command: $posts"
+pass "the sign-off is name-guard, one plain gh comment with attachments, then one plain gh status in pr-ready's context"
 
 # ---- mocks ---------------------------------------------------------------------------------
 
@@ -251,17 +266,6 @@ run comment "$REPO_DIR" FILE="$WORK/clean.md"
 expect_code 0 "a clean comment"
 logged "pr comment 7 --repo acme/widgets --body-file $WORK/clean.md" || fail "comment not posted: $(cat "$LOG")"
 pass "comments are scanned before they are posted"
-
-run evidence "$REPO_DIR" SHA="$SHA" FILE="$WORK/dirty.md"
-expect_nonzero "a denylisted word in the evidence"
-[ ! -s "$LOG" ] || fail "evidence reached gh after a hit: $(cat "$LOG")"
-run evidence "$REPO_DIR" SHA="$SHA" FILE="$WORK/clean.md"
-expect_code 0 "clean evidence"
-logged "api repos/acme/widgets/statuses/$SHA -f state=success -f context=evidence/verified -f target_url=https://example.test/pull/1#c1" \
-  || fail "the evidence/verified status was not set on the verified sha: $(cat "$LOG")"
-[ "$(grep -n 'pr comment' "$LOG" | cut -d: -f1)" -lt "$(grep -n 'statuses' "$LOG" | cut -d: -f1)" ] || fail "status posted before the comment"
-[ "$(tail -n 1 "$LOG.body")" = "verdict: verified @ $SHA" ] || fail "the evidence comment lacks the verdict line: $(cat "$LOG.body")"
-pass "evidence is a comment ending in the verdict line, then the evidence/verified status on the verified sha"
 
 printf 'Fixed in abc1234; the test failed before and passes now.\n' > "$WORK/reply.md"
 ln -sf "$ROOT/scripts/pr-thread" "$BIN/pr-thread"

@@ -86,7 +86,7 @@ verifier or breaker defects and re-verify the affected rows alongside fresh CI o
 two-round defect limit. Record evidence for rebuttals and reply per **pr**.
 
 ## Evidence status
-**pr**'s `evidence` block appends `verdict: verified @ <full head sha>` to the comment and sets
+**pr**'s sign-off posts the comment (images attached inline) with the line `verdict: verified @ <full head sha>`, then sets
 `gh api repos/{o}/{r}/statuses/<head> -f state=success -f context=evidence/verified -f target_url=<comment-url>`.
 A non-writer publishes only after the current-head join in **pr**. If the lead wrote code, a fresh
 independent verifier owns this sign-off, including for T0.

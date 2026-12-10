@@ -849,54 +849,6 @@ PY
 
 ISO_ENV="$ROOT/skills/iso-runtime/scripts/iso-env.sh"
 
-test_publish_fails_closed() {
-  local marker="$TEST_ROOT/publish-called" code
-  printf 'png' > "$TEST_ROOT/shot.png"
-  set +e
-  ISO_EVIDENCE_REPO="" MARKER="$marker" bash -c '
-    source "$1"; gh() { touch "$MARKER"; }
-    iso_publish "$2" shot.png
-  ' _ "$ISO_ENV" "$TEST_ROOT/shot.png" >/dev/null 2>&1
-  code=$?
-  set -e
-  [ "$code" -ne 0 ] && [ ! -e "$marker" ] || fail "iso_publish uploaded without an explicit ISO_EVIDENCE_REPO"
-  pass "iso_publish refuses to upload without an explicit evidence repo"
-}
-
-test_publish_large_png() {
-  local bin="$TEST_ROOT/publish-bin" png="$TEST_ROOT/large.png" url err="$TEST_ROOT/publish-err"
-  mkdir -p "$bin"
-  # An external gh, so the request crosses a real exec and its argument-size limit.
-  cat > "$bin/gh" <<'EOF'
-#!/bin/sh
-[ -z "${GH_FAIL:-}" ] || { echo "HTTP 422: synthetic rejection" >&2; exit 1; }
-while [ "$#" -gt 0 ]; do
-  [ "$1" = --input ] && cp "$2" "$GH_BODY"
-  shift
-done
-EOF
-  chmod +x "$bin/gh"
-  head -c 1300000 /dev/urandom > "$png"
-  url="$(PATH="$bin:$PATH" ISO_EVIDENCE_REPO=owner/evidence GH_BODY="$TEST_ROOT/publish-body.json" bash -c '
-    source "$1"; iso_publish "$2" large.png
-  ' _ "$ISO_ENV" "$png")" || fail "iso_publish failed on a 1.3 MB screenshot"
-  case "$url" in https://raw.githubusercontent.com/owner/evidence/main/*large.png) ;;
-    *) fail "iso_publish returned an unexpected URL: $url" ;; esac
-  python3 - "$TEST_ROOT/publish-body.json" "$png" <<'PY' || fail "iso_publish body did not carry the exact image bytes"
-import base64, json, sys
-body = json.load(open(sys.argv[1]))
-assert body["message"].startswith("evidence: ")
-assert base64.b64decode(body["content"]) == open(sys.argv[2], "rb").read()
-PY
-  if PATH="$bin:$PATH" ISO_EVIDENCE_REPO=owner/evidence GH_FAIL=1 GH_BODY=/dev/null bash -c '
-    source "$1"; iso_publish "$2" large.png
-  ' _ "$ISO_ENV" "$png" >/dev/null 2>"$err"; then
-    fail "iso_publish reported success for a rejected upload"
-  fi
-  grep -q 'HTTP 422: synthetic rejection' "$err" || fail "iso_publish hid the upload error"
-  pass "iso_publish uploads screenshots above ARG_MAX and surfaces upload errors"
-}
-
 test_recorded_udid_wins() {
   local id="ai-skills-test-${RUN_ID}-udid" log="$TEST_ROOT/udid-simctl.log"
   local mine=00000000-0000-0000-0000-0000000000cc other=00000000-0000-0000-0000-0000000000bb
@@ -1109,8 +1061,6 @@ test_codex_awake_hook
 test_android_boot_and_wait
 test_iso_smoke
 test_scheduler
-test_publish_fails_closed
-test_publish_large_png
 test_recorded_udid_wins
 test_boot_and_teardown_failures
 test_no_duplicate_spawns

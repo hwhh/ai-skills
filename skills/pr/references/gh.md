@@ -33,17 +33,22 @@ else EVIDENCE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ai-pr-evidence.XXXXXX")"; fi
 mkdir -p "$EVIDENCE_DIR" && echo "$EVIDENCE_DIR"
 ```
 
-```bash evidence
-# Non-writer verifier only. Needs: REPO, N, SHA (verified head, full 40 chars), FILE (evidence).
-set -euo pipefail
-guard() { if [ -x scripts/name-guard ]; then scripts/name-guard --stdin; else cat >/dev/null; fi; }
-guard < "$FILE" || exit 1
-body=$(mktemp)
-{ cat "$FILE"; printf '\nverdict: verified @ %s\n' "$SHA"; } > "$body"
-url=$(gh pr comment "$N" --repo "$REPO" --body-file "$body")
-gh api "repos/$REPO/statuses/$SHA" -f state=success -f context=evidence/verified \
-  -f target_url="$url" -f description="verified at ${SHA:0:7}" --silent
-```
+## Sign-off
+
+Non-writer verifier only. Not a block: three plain commands with literal values, each its own call
+with nothing before or after it (no `cd`, variables, pipes or `bash -c`). A permission rule matches
+a plain `gh` command and never a compound line. The evidence file holds the line
+`verdict: verified @ <full 40-char head sha>`.
+
+    scripts/name-guard --stdin < <evidence.md>
+    gh pr comment <N> --repo <owner/repo> --body-file <evidence.md> --attach <image>
+    gh api repos/<owner/repo>/statuses/<sha> -f state=success -f context=evidence/verified -f target_url=<comment-url>
+
+Run the guard where the repo ships it; a hit or an error blocks the post. `--attach` (one per
+image, none for text-only evidence; gh 2.105 or newer) uploads an image or video to the comment itself. Reference every attachment in
+the file as `![alt](./shot.png)`: the reference is rewritten to the upload, and the guard then
+covers its name and alt text (an unreferenced file is appended under its filename, unguarded).
+The comment command prints the URL the status links.
 
 ## Wait and decide
 
