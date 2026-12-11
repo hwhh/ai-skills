@@ -98,9 +98,10 @@ permission. A planning-only request does not authorise building.
 Invoking `build` or `pr` grants, without asking again: commit and push chunk branches; open PRs; comment, reply and post
 statuses; spawn agents; boot isolated runtimes; spend wall-clock waiting. Interactive only: merge at `pr-ready` exit 0
 once a non-writer verifier signed off on that head (`evidence/verified`), with
-`gh pr merge <PR> --squash --match-head-commit <head>` or `--auto` armed after exit 0.
+`gh pr merge <PR> --squash --match-head-commit <head>` or `--auto` armed after exit 0, then deploy through the
+repo's own deploy path; close a superseded or valueless PR in scope with the reason.
 - Never: merge on exit 1, 2 or 3, with `--admin`, via `gh api …/merge`, or by pushing to main; rebase or force-push a pushed
-  branch; close a PR; deploy to a shared or production environment. Headless never merges.
+  branch; deploy outside the repo's own deploy path. Headless never merges.
 
 ## Exits
 Only three: **done**, **red flag**, **infra block**. A blocker the user can clear in a minute is asked for, and the run

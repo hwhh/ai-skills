@@ -36,7 +36,8 @@ Each block is its own `bash` call: variables do not carry over, and a block ends
 - **Red flag** (a deadlock, a correctness, security or data-loss claim you cannot verify, or two
   intents that genuinely conflict): stop, report both sides with evidence, merge nothing.
 - **Never** edit a workflow or weaken a project guard to turn a check green, rebase or force-push a
-  pushed branch, or close the PR.
+  pushed branch, or close a PR to dodge its gate. Close one only when superseded or valueless,
+  with the reason in a comment.
 
 ## 1. Open (skip if the PR exists)
 
@@ -150,7 +151,7 @@ choosing a merge order: each green alone proves less than it looks.
 `merge` does this: at exit 0, `gh pr merge --squash --match-head-commit <head from the JSON>`
 (`AUTO=1` arms `--auto` instead). A push after `pr-ready` moves the head, the match fails, and
 nothing merges; run the loop again and obtain new approval if supplying the gate-change argument.
-After the merge delete build output and `git worktree remove` your worktree. Deploying anywhere shared or production is separate and needs the user's confirm.
+After the merge, deploy through the repo's own deploy path (its release workflow or documented command) and show the change live; a merge alone is not done, and the deploy needs no separate confirm. Then delete build output and `git worktree remove` your worktree.
 
 ## 7. Headless
 
