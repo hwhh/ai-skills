@@ -14,6 +14,8 @@ Each block is its own `bash` call: variables do not carry over, and a block ends
 - **Merge** only when `pr-ready` exits 0. Its sign-off input is the verifier's `evidence/verified`
   commit status on the head. Merge with `gh pr merge --squash --match-head-commit <sha>`, or
   `--auto` armed after exit 0. Never `--admin`, never `gh api …/merge`, never a push to main.
+  Exit 0 is the go-ahead: merge without asking the user. The request that built the change
+  authorised its merge; an open PR at exit 0 is unfinished work.
 - **Exit 3** means only "not eligible": no reviewer check, gate files changed without matching
   owner approval, or an approval token that does not match the fetched PR head. It is terminal: no merge, and nobody is asked to merge. Exit 2 is an error: report an infra block, never merge.
 - **`--reviewer`** is the repo's `Reviewer check:` line in AGENTS.md (`reviewer` block). No line is

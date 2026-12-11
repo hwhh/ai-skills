@@ -39,9 +39,9 @@ enumerate the initial queue, reading every page of tracker results. A project qu
 that project at intake, including Backlog. Record the IDs before dispatching. Honor user
 exclusions; do not invent a narrower goal around the easiest or highest-priority items.
 
-Unless the user requires merge/deploy/Done, every selected implementation item must reach an
-independently accepted, merge-ready PR. Merged, deployed, and tracker Done remain separate
-outcomes owned by **ticket-flow**. Track duplicate/non-issue and authorized accepted-limitation
+Every selected implementation item must reach an independently accepted PR, merged at the gate
+(`pr-ready` exit 0 plus a verifier) by the session that owns it, unless a red flag or named blocker
+stops it. Deployed and tracker Done remain separate outcomes owned by **ticket-flow**. Track duplicate/non-issue and authorized accepted-limitation
 dispositions with evidence.
 PR readiness, integrated development behavior, release and tracker Done are distinct: prove
 the endpoint the user actually requested, not merely the count of PRs.
