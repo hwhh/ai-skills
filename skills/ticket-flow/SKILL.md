@@ -160,7 +160,7 @@ Classify every new ticket against the current goal, the finish line stated up fr
 - Every PR targets the default branch. Dependent work waits for its blocker to merge, then
   branches from the updated default branch.
 - When a wave is ready, write its **merge order**: blockers first, then by overlap, so
-  that each later PR merges cleanly. Hand that order to whoever merges.
+  that each later PR merges cleanly. Each PR's owning session merges it at the gate, in that order.
 - After each merge, every open sibling in the wave merges the default branch (a merge
   commit; never force-push), re-parents any migration onto the new head, and re-runs its
   gate. **pr**'s stale-base section has the mechanics.
