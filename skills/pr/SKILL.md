@@ -36,7 +36,8 @@ Each block is its own `bash` call: variables do not carry over, and a block ends
 - **Red flag** (a deadlock, a correctness, security or data-loss claim you cannot verify, or two
   intents that genuinely conflict): stop, report both sides with evidence, merge nothing.
 - **Never** edit a workflow or weaken a project guard to turn a check green, rebase or force-push a
-  pushed branch, or close the PR.
+  pushed branch, or close a PR to dodge its gate. Close one only when superseded or valueless,
+  with the reason in a comment.
 
 ## 1. Open (skip if the PR exists)
 

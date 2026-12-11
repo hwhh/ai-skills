@@ -267,7 +267,7 @@ programme alive. New findings neither silently expand the queue nor excuse leavi
 half done.
 
 Agents merge, or arm `--auto`, only once `pr-ready` exits 0 and a verifier signs off
-(**pr**); release follows existing authorization. Local isolated development
+(**pr**); release follows the repo's own deploy path (**pr** §6). Local isolated development
 deployment is part of worker testing. Preserve existing standing authorization. Do not close
 tickets solely because a worker returned or a PR was accepted; **ticket-flow** owns closure. Preserve open-PR worktrees
 for review and clean up owned measurement artifacts.
