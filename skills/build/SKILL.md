@@ -69,7 +69,7 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 3. Follow **pr**'s Checks and evidence section. Supply the tier, criteria, bad inputs, head and worktrees
    to the non-writer checks. T0/T1: the non-writer reads `git diff origin/<default>...HEAD` against every
    criterion and bad input. T2: `xreview --kind diff --writer <family that wrote it> origin/<default>`.
-   Verify each P0/P1 by reproduction or code. At most three review rounds, then red flag.
+   Verify each P0/P1 by reproduction or code. At most five review rounds, then red flag.
    `xreview` exit 2 is an infra block unless the user has explicitly approved a fresh independent critic.
    For runtime criteria, dispatch a fresh `reviewer` in a detached worktree at the pushed sha and use
    the [evidence tiers](references/evidence-tiers.md). Scope runtime platforms to the diff.
@@ -83,7 +83,7 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 Verify the findings and send one batch of confirmed in-scope defects to a fresh `implementer` under
 **debug-issue**. Reproduce each defect before repair. Run `xreview --kind diff` on the repair delta for
 verifier or breaker defects and re-verify the affected rows alongside fresh CI on the new head. Keep the
-two-round defect limit. Record evidence for rebuttals and reply per **pr**.
+five-round defect limit. Record evidence for rebuttals and reply per **pr**.
 
 ## Evidence status
 **pr**'s sign-off posts the comment (images attached inline) with the line `verdict: verified @ <full head sha>`, then sets
@@ -114,7 +114,7 @@ Explicit project/user protected-action rules still apply: bundle necessary exact
 authorised work while waiting. Never infer broader external or live authority; trades and money transfers remain
 forbidden under global rules.
 Stop and ask on a project rule marked ⛔, a test or gate that must be weakened, a verifier that changed the tree,
-review round 3 still red, the defect cap, or an `approach-flawed` you cannot resolve. Infra blocks still stop work.
+review round 5 still red, the defect cap, or an `approach-flawed` you cannot resolve. Infra blocks still stop work.
 
 ## Push-back
 Per `rules/global.md`, with evidence or not at all. The brief names a remedy; the failure's cause decides whether it is
