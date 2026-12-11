@@ -150,7 +150,7 @@ choosing a merge order: each green alone proves less than it looks.
 `merge` does this: at exit 0, `gh pr merge --squash --match-head-commit <head from the JSON>`
 (`AUTO=1` arms `--auto` instead). A push after `pr-ready` moves the head, the match fails, and
 nothing merges; run the loop again and obtain new approval if supplying the gate-change argument.
-After the merge delete build output and `git worktree remove` your worktree. Deploying anywhere shared or production is separate and needs the user's confirm.
+After the merge, deploy through the repo's own deploy path (its release workflow or documented command) and show the change live; a merge alone is not done, and the deploy needs no separate confirm. Then delete build output and `git worktree remove` your worktree.
 
 ## 7. Headless
 
