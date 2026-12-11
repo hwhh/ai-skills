@@ -33,7 +33,7 @@ Pick from this checklist. The tier may go up, never silently down.
   implementation request is already authorised.
 - **Unresolved decisions**: infer a clear goal from the ask rather than demand a supplied sentence.
   If the goal cannot be inferred or requirements contradict each other, record each in `red_flags`,
-  use T2 and clarify in step 3. A critic must-fix still open after round 2 also goes in `red_flags`
+  use T2 and clarify in step 3. A critic must-fix still open after round 5 also goes in `red_flags`
   and makes it T2: stop and ask.
 
 ## Steps (T1 / T2)
@@ -68,7 +68,7 @@ and never end your turn while one is running (Claude: pass `run_in_background: f
    the drafts.
 6. **Critic**: review `<scratch>/plan.md` with `critic-plan.md` using the same selection rule.
    Check each P0/P1, then apply it (`accepted`) or reject it with a `reason`, and log it in `critic[]`.
-   At most 2 rounds; a must-fix still open after that is a red flag: stop and ask.
+   At most 5 rounds; a must-fix still open after that is a red flag: stop and ask.
 7. **`plan-check <scratch>/plan.md`** until it exits 0. Fix the plan for each named reason; never
    bend the plan around a rule.
 8. **Gate**, below.
