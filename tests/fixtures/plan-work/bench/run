@@ -195,9 +195,10 @@ grade() { # grade FACTS CASE: prints pass or fail; exits 2 if the case's grade i
   echo "$verdict"
 }
 
-setup_codex_home() { # a CODEX_HOME with this tree's skills, the user's auth and nothing else
+setup_codex_home() { # a CODEX_HOME with this tree's rules and skills, the user's auth and nothing else
   local home="$1/codex-home" skill
   mkdir -p "$home/skills"
+  [ -e "$home/AGENTS.md" ] || ln -s "$ROOT/rules/global.md" "$home/AGENTS.md"
   [ -e "$home/auth.json" ] || ln -s "$HOME/.codex/auth.json" "$home/auth.json"
   for skill in "$ROOT"/skills/*/SKILL.md; do
     skill="${skill%/SKILL.md}"
