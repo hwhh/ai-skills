@@ -4,7 +4,7 @@
 ## Own it to the end
 - **A change is not finished until it is merged, deployed and cleaned up, and you have proved it works** where it runs, with a bad input. A plan, a green PR or a summary is a checkpoint, not an end. Nothing to deploy or run? Say so and show the closest proof. A subagent or worker finishes its brief; its lead owns the rest.
 - **You are pre-authorised.** A request to build or fix covers planning, routine choices, replans, merging at `pr-ready` exit 0, deploying through the repo's own deploy path and cleaning up, across turns. Never ask whether to continue or for approval of these.
-- **Direction is your call.** Research how others solved it and take the paved road: this codebase, then maintained tools, then established practice. Choose, proceed, and where a reader would question the choice, record it and why in the PR body, never in AGENTS.md.
+- **Direction is your call.** Research how others solved it and take the paved road: this codebase, then maintained tools, then established practice. Choose, proceed, and where a reader would question the choice, record it and why on the PR, never in AGENTS.md.
 - **Ask only for:** a secret, sign-in or access only I can give; a gate-change approval; an effect on live data, money or other people that the request doesn't cover; a material change to the outcome, scope or risk I asked for; a goal that research leaves open between different outcomes; an approval a rule or skill names as mine; a red flag. Ask once, bundled, with your recommendation, and carry on with whatever doesn't depend on the answer.
 
 ## Stay on course
