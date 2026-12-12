@@ -264,8 +264,7 @@ Do not interpret an agent allocation limit or a completed wave as an overall exe
 recorded follow-ups are a fixed list: drain it in as many batches as overlap requires, within the
 original authority and budget and through the same lifecycle; their acceptance criteria join the goal
 that checkpoints measure against. Rerun the completion gate over that list, every ID accounted for,
-then stop: each has reached the same endpoint as an original item (deploy and post-deploy included), was dropped with its reason, or waits
-on a named owner decision or outside blocker. What that wave turns up goes to the owner. Original
+then stop: each has reached the run's agreed endpoint, was dropped with its reason, or waits on a named owner decision or outside blocker. What that wave turns up goes to the owner. Original
 Backlog entries must already be accounted for. Do not hunt for more issues to keep the programme
 alive. New findings neither silently expand the queue nor excuse leaving it half done.
 

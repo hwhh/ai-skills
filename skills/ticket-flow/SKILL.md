@@ -144,7 +144,8 @@ Classify every new ticket against the current goal, the finish line stated up fr
 - **One generation.** The orchestrator triages what the wave returns, not the worker. New
   blockers to the *original* goal join the next wave; everything else worth doing is filed as a
   follow-up. Once the original queue is drained, that list is fixed: drain it as the follow-up
-  wave, in as many batches as overlap requires, within the run's original authority and budget.
+  wave, moving each ready batch to Todo with the dispatch label, in as many batches as overlap
+  requires, within the run's original authority and budget.
   What it turns up needs the owner. Further waves of the already
   assigned queue are not new generations; keep executing them.
 
