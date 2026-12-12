@@ -101,7 +101,7 @@ Classify every new ticket against the current goal, the finish line stated up fr
 |---|---|---|---|---|
 | **Blocker** | Stops the goal, or makes its output wrong | Todo | Yes, once root cause and acceptance criteria are written | `blocks` the goal ticket; High or Urgent |
 | **Follow-up** | Real and worth its cost, but the goal is met without it | Backlog | Only in the follow-up wave | Acceptance criteria, and a priority to order that wave |
-| **Decision** | Needs the owner: policy, money, data deletion, product trade-offs, anything with no right answer in the code | Backlog | **Never** | Decision label; the question, the options and a recommendation open the body |
+| **Decision** | Needs the owner, even if also worth doing: policy, money, live data or its deletion, authority the run lacks, product trade-offs, anything with no right answer in the code | Backlog | **Never** | Decision label; the question, the options and a recommendation open the body |
 | **Noise** | Never occurs in real inputs, or not worth its cost | — | — | Not filed |
 
 - **The dispatch label is the gate.** Many dispatchers treat Backlog as eligible, so state
@@ -143,8 +143,9 @@ Classify every new ticket against the current goal, the finish line stated up fr
   branch and PR are linked on it.
 - **One generation.** The orchestrator triages what the wave returns, not the worker. New
   blockers to the *original* goal join the next wave; everything else worth doing is filed as a
-  follow-up. Once the original queue is drained, dispatch those follow-ups as one last wave, within
-  the run's original authority and budget. What that wave turns up needs the owner. Further waves of the already
+  follow-up. Once the original queue is drained, that list is fixed: drain it as the follow-up
+  wave, in as many batches as overlap requires, within the run's original authority and budget.
+  What it turns up needs the owner. Further waves of the already
   assigned queue are not new generations; keep executing them.
 
 ## 4 · Ticket ↔ branch ↔ PR

@@ -123,7 +123,7 @@ its remedy wrong. Apply **critique** if the claim is subtle.
 |---|---|
 | Confirmed (you reproduced it) | Fix the cause |
 | False positive (code correct as written) | Change nothing; reply with the evidence |
-| Out of scope (real, but not this PR) | Do not widen the PR. Triage it per `rules/global.md`: do it in its own PR after this one, or drop it; reply which, and why |
+| Out of scope (real, but not this PR) | Do not widen the PR. The lead triages it per `rules/global.md` (a worker reports it to the lead): own PR after this one, owner decision, or drop; reply which, and why |
 | Can't tell | Reply with the missing evidence. For correctness, security or data loss: red flag |
 
 **Fix.** Give the batch to a fresh `implementer` on the same branch with the failing reproductions.

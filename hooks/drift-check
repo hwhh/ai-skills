@@ -20,7 +20,7 @@ MESSAGE = (
     "Briefly, to yourself: your Goal and Done as written at the start; which Done item the last stretch moved; "
     "which Done item your next action moves, and whether it is the simplest in-scope way. "
     "If nothing moved, little moved for the time and tokens spent, or the next action serves no Done item, "
-    "stop that line of work: drop it, record a follow-up, or replan. "
+    "stop that line of work: drop it, triage it as a follow-up, or replan. "
     "Two failed attempts with no new evidence: re-diagnose or ask, never a third variant."
 )
 

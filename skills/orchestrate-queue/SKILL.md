@@ -89,8 +89,8 @@ Decide separately **is this a real issue?** and **must it be fixed in this run?*
 | Replan | Evidence invalidates a foundation, design assumption or dependency | Update the affected DAG, acceptance criteria and briefs; reverify the foundation and invalidated proof before dependents continue |
 | Follow-up | Confirmed issue worth its cost; the original goal can be met without fixing it | Record it with a priority and no dispatch label for the follow-up wave; continue the current assignment |
 | Accept limitation | Real limitation can remain within the agreed outcome/quality bar, or the authorized owner approves the trade-off | Record impact, evidence, rationale and decision owner; do not imply the defect was fixed or silently weaken a requirement |
-| Owner decision | A product/policy trade-off or scope expansion needs the user | Record the question and recommendation; do not assign a fix |
-| Unverified / noise | Evidence does not establish a worthwhile issue | Keep an uncertainty in the report if relevant, or drop it; do not manufacture a defect ticket |
+| Owner decision | A product/policy trade-off, scope expansion, live data or authority the run lacks needs the user, even if also worth doing | Record the question and recommendation; do not assign a fix |
+| Unverified / noise | Evidence does not establish an issue, it never occurs in real inputs, or it is not worth its cost | Keep an uncertainty in the report if relevant, or drop it; do not manufacture a defect ticket |
 
 When tracker writes are authorized, either the orchestrator or an agreed worker may create
 or update the issue in the existing Linear project after this decision. Use **ticket-flow**
@@ -260,12 +260,13 @@ unblocked. Continue independent work first. A user-set hard time/token limit or 
 requires an honest resumable checkpoint with all remaining IDs, not a claim of completion.
 Do not interpret an agent allocation limit or a completed wave as an overall execution limit.
 
-**Terminal state is the drained queue plus one follow-up wave.** Once the gate passes, dispatch the
-recorded follow-ups as one last wave within the original authority and budget, through the same
-lifecycle, then stop: each is merged, dropped with its reason, or waiting on a named owner decision
-or outside blocker. What that wave turns up goes to the owner. Original Backlog entries must
-already be accounted for. Do not hunt for more issues to keep the programme alive. New findings neither silently expand the queue nor excuse leaving it
-half done.
+**Terminal state is the drained queue plus one follow-up wave.** Once the gate passes, the
+recorded follow-ups are a fixed list: drain it in as many batches as overlap requires, within the
+original authority and budget and through the same lifecycle. Then stop: each has reached the same
+endpoint as an original item (deploy and post-deploy included), was dropped with its reason, or waits
+on a named owner decision or outside blocker. What that wave turns up goes to the owner. Original
+Backlog entries must already be accounted for. Do not hunt for more issues to keep the programme
+alive. New findings neither silently expand the queue nor excuse leaving it half done.
 
 Agents merge, or arm `--auto`, only once `pr-ready` exits 0 and a verifier signs off
 (**pr**); release follows the repo's own deploy path (**pr** §6). Local isolated development
