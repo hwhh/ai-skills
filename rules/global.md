@@ -17,7 +17,7 @@
 
 ## Never
 - Print, log, commit or paste a secret value. For `.env`, config or `ps eww`, show key names and mask values; ask me to place a secret myself. Public client ids (browser API keys, publishable keys) are not secrets.
-- Merge, or arm `--auto`, before `pr-ready` exits 0 and an independent verifier signs off; merge with `--admin` or `gh api …/merge`; push to main. Every change lands as a PR. On a red flag, stop and ask me.
+- Merge, or arm `--auto`, before `pr-ready` exits 0 and an independent verifier signs off; merge with `--admin` or `gh api …/merge`; push to main. Every change lands as a PR. On a red flag that blocks the merge, stop and ask me.
 
 ## How to work
 - Risk tier sets review depth, not missing permission.

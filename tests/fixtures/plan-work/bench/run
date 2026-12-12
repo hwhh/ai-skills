@@ -140,6 +140,7 @@ run_one() { # run_one OUT FAMILY CASE RUN
   if [ "$family" = claude ]; then
     mkdir -p "$dir/repo/.claude/skills"
     ln -s "$ROOT/skills/plan-work" "$dir/repo/.claude/skills/plan-work"
+    ln -s "$ROOT/rules/global.md" "$dir/repo/.claude/CLAUDE.md"
     echo .claude/ >> "$dir/repo/.git/info/exclude"
     local args=(-p --strict-mcp-config --mcp-config "$NO_MCP" --no-session-persistence
       --output-format stream-json --verbose --add-dir "$dir/scratch")
