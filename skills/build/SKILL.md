@@ -109,8 +109,8 @@ resumes at the same step.
 
 ## Red flags
 Migration, public API shape, money, weakening security and dependency/service boundaries require T2 review; they are not
-permission gaps when already within the request. Infer an obvious goal; ask when a user decision remains unresolved
-or the outcome, scope or risk materially expands. Changed chunk decomposition alone does not require approval.
+permission gaps when already within the request. Infer an obvious goal; ask only for what the
+**Ask only for** list in `rules/global.md` names. Changed chunk decomposition alone does not require approval.
 Explicit project/user protected-action rules still apply: bundle necessary exact approvals and continue independent
 authorised work while waiting. Never infer broader external or live authority; trades and money transfers remain
 forbidden under global rules.

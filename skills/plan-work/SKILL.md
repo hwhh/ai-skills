@@ -53,8 +53,8 @@ and never end your turn while one is running (Claude: pass `run_in_background: f
    T1 and T2 require this review before asking the user questions. Check each finding before using it.
    Ask verdicts steer clarification only; retain the three-question limit and do not treat a negative ask critique as plan approval.
    - A `fact:` gap goes back to one scout.
-   - A `decision:` goes to the user only when the ask leaves it open and its answer changes what the
-     user gets: **at most 3 questions per round, each with your recommended answer**. Settle the rest
+   - A `decision:` goes to the user only when it is on the **Ask only for** list in `rules/global.md`:
+     **at most 3 questions per round, each with your recommended answer**. Settle the rest
      yourself and note it in the plan's prose: how to build it, a tighter check, and any answer that is
      the ask's plain reading. Never ask what a scout could look up. Wait for the answers.
    - A sound ask gets 0 questions; don't invent push-back. Record the angles you checked in
