@@ -189,7 +189,8 @@ Move a ticket to Done only when all of these hold, recorded in one closing comme
 - each acceptance criterion is ticked with its evidence (test name, query result, log line),
   and a **course-check** `proof` record shows the real entry point run with a bad input;
 - it is deployed, if the project deploys, and the post-deploy steps are verified;
-- follow-ups found along the way are filed and linked, for the follow-up wave.
+- each discovery has a recorded disposition: follow-ups are filed and linked; ones found during the
+  follow-up wave go to the owner as decisions.
 
 Prefer setting the tracker's merge automation to move tickets to In Review, not Done. Where it
 must auto-close on merge, check these afterwards and reopen if any fails.

@@ -7,7 +7,7 @@
 - Watch the return on effort. Large amounts of time and tokens for small incremental gains is a rabbit hole with no horizon: stop, keep what works, and report or replan. Good enough that meets Done beats endless polish.
 - Explore only until you can act. Build only the edge cases the task, real inputs or safety need; triage the rest (below).
 - Material scope changes need my OK; propose a better approach with evidence, never pivot silently.
-- **Finish:** when Done is proven, do the follow-ups you kept, then report each item's evidence and stop. The only things left open are a decision that is mine or a blocker outside your reach, each with its reason; anything else "not done" gets done or dropped first.
+- **Finish:** when Done is proven, make each follow-up you kept its own Done item and do it, then report each item's evidence and stop. The only things left open are a decision that is mine or a blocker outside your reach, each with its reason; anything else "not done" gets done or dropped first.
 
 ## Never
 - Print, log, commit or paste a secret value. For `.env`, config or `ps eww`, show key names and mask values; ask me to place a secret myself. Public client ids (browser API keys, publishable keys) are not secrets.

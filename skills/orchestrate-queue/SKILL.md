@@ -262,7 +262,8 @@ Do not interpret an agent allocation limit or a completed wave as an overall exe
 
 **Terminal state is the drained queue plus one follow-up wave.** Once the gate passes, the
 recorded follow-ups are a fixed list: drain it in as many batches as overlap requires, within the
-original authority and budget and through the same lifecycle. Then stop: each has reached the same
+original authority and budget and through the same lifecycle; their acceptance criteria join the goal
+that checkpoints measure against. Then stop: each has reached the same
 endpoint as an original item (deploy and post-deploy included), was dropped with its reason, or waits
 on a named owner decision or outside blocker. What that wave turns up goes to the owner. Original
 Backlog entries must already be accounted for. Do not hunt for more issues to keep the programme
