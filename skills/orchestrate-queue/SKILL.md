@@ -237,7 +237,7 @@ whose behavior cannot interact.
 End each wave with the ledger verdict: accepted PRs with evidence and merge order, remaining
 blockers/dependencies, owner decisions, and one batched follow-up list. This is a progress
 update, not the final response. Run **course-check** `direction` and answer every finding, then
-refresh the queue and dispatch the next eligible original item or approved blocker. A larger
+refresh the queue and dispatch the next eligible original item or approved blocker, or, once those are drained, follow-up. A larger
 accounting/architecture item gets its own bounded plan; "later wave" means continue this run with that wave, not leave it for another session.
 
 ### Completion gate — prove the execution queue is empty
@@ -263,8 +263,8 @@ Do not interpret an agent allocation limit or a completed wave as an overall exe
 **Terminal state is the drained queue plus one follow-up wave.** Once the gate passes, the
 recorded follow-ups are a fixed list: drain it in as many batches as overlap requires, within the
 original authority and budget and through the same lifecycle; their acceptance criteria join the goal
-that checkpoints measure against. Then stop: each has reached the same
-endpoint as an original item (deploy and post-deploy included), was dropped with its reason, or waits
+that checkpoints measure against. Rerun the completion gate over that list, every ID accounted for,
+then stop: each has reached the same endpoint as an original item (deploy and post-deploy included), was dropped with its reason, or waits
 on a named owner decision or outside blocker. What that wave turns up goes to the owner. Original
 Backlog entries must already be accounted for. Do not hunt for more issues to keep the programme
 alive. New findings neither silently expand the queue nor excuse leaving it half done.

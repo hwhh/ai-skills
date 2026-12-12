@@ -17,7 +17,7 @@ DAY = 86400
 EVENTS = ("PostToolUse", "PostToolUseFailure")
 MESSAGE = (
     "drift-check: {n} tool calls this session. Checkpoint before your next action (rules: Stay on course). "
-    "Briefly, to yourself: your Goal and Done as written at the start; which Done item the last stretch moved; "
+    "Briefly, to yourself: your Goal and Done as written at the start, plus any follow-up you kept once Done was proven; which Done item the last stretch moved; "
     "which Done item your next action moves, and whether it is the simplest in-scope way. "
     "If nothing moved, little moved for the time and tokens spent, or the next action serves no Done item, "
     "stop that line of work: drop it, triage it as a follow-up, or replan. "
