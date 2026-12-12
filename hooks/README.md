@@ -165,14 +165,14 @@ Known gaps, none of which the hook can see:
   `GIT_COMMON_DIR`) block a push unless every refspec is an explicit `src:dst`.
 - If the script is missing or not executable, Claude Code and Codex run the call unguarded.
 
-Follow-ups, not done yet:
+Accepted limits. The `simctl`, `expo`, `curl`, `http`, `ssh-agent` and `telnet` spellings below did not occur
+in about 130,000 recorded Claude Code commands (December 2026); fix one when it does:
 
-- The bare-push branch is looked up per push, up to 5 s each; memoise it per directory so several
-  pushes in one call cannot add up past the hook timeout.
+- The bare-push branch is looked up per push, up to 5 s each; several pushes in
+  one call could add up past the hook timeout.
 - Exit 128 from `git symbolic-ref` means every fatal error, not only "not a repository"; no case is
   known where it fails yet the push reaches `main`.
-
-- `git worktree add` accepts any path with a `.worktrees` component; tie it to the repository root.
+- `git worktree add` accepts any path with a `.worktrees` component, even in another repository.
 - `simctl` addressed by device name (`shutdown "iPhone 16"`) is not judged.
 - `expo run:ios` and `react-native run-ios` without a device pick a simulator.
 - `curl -sXPUT …` (combined short flags), lowercase `http put`, `ssh-agent git push …` and

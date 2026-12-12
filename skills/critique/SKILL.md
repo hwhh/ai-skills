@@ -105,12 +105,13 @@ Return in this order, terse:
 2. **Blockers:** what stops the stated goal or makes its output wrong. Each gives the broken
    claim, its evidence and the smallest fix direction.
 3. **Follow-ups:** real but not blocking, one batched list ranked by priority, one line each.
-   Do not start them. Drop noise.
+   Do not start them during the critique. Drop noise.
 4. **Grade and gaps:** verified or argued for each conclusion, and what you did not run. Never
    present argued as verified: "Fixed the null deref, verified: the repro returns 200 (was
    500). The concurrent path is argued only."
 
-Recommend fix now, replan, backlog or accept a documented limitation; the owner decides.
+Recommend fix now, replan, follow-up, accept a documented limitation, owner decision or drop; the lead
+triages per `rules/global.md`.
 
 ## Stop
 

@@ -51,7 +51,7 @@ through the authorized project workflow, or report the conflicting policy as a b
 
 | State | Promise |
 |---|---|
-| Backlog | Recorded, not scheduled. Follow-ups and decisions waiting on the owner. |
+| Backlog | Recorded, not scheduled. Follow-ups until the original queue drains, and decisions waiting on the owner. |
 | Todo | Scheduled for the current goal. |
 | In Progress | Someone owns a branch carrying the ticket ID. |
 | In Review | PR open, **or** merged with Done evidence still owed (deploy, post-deploy steps). |
@@ -70,7 +70,7 @@ through the authorized project workflow, or report the conflicting policy as a b
 - **Confer before filing discoveries during an orchestrated run.** The worker proposes the
   evidence and disposition; the orchestrator checks whether it is a real issue and whether
   it blocks the original goal. After agreement, either may file in the authorized tracker.
-  Filing a follow-up does not schedule it or prevent the current run from finishing.
+  Filing a follow-up does not add it to the current wave; the follow-up wave (**Dispatch**) picks it up.
 - **Body template**, so a cold reader or a dispatched worker can act on it alone:
 
   ```markdown
@@ -100,15 +100,15 @@ Classify every new ticket against the current goal, the finish line stated up fr
 | Class | Test | State | Dispatch label | Also |
 |---|---|---|---|---|
 | **Blocker** | Stops the goal, or makes its output wrong | Todo | Yes, once root cause and acceptance criteria are written | `blocks` the goal ticket; High or Urgent |
-| **Follow-up** | Real, but the goal is met without it | Backlog | **Never** | One line in the hand-off list, with a recommended priority |
-| **Decision** | Needs the owner: policy, money, data deletion, product trade-offs, anything with no right answer in the code | Backlog | **Never** | Decision label; the question, the options and a recommendation open the body |
-| **Noise** | Not worth a reader's minute | — | — | Not filed |
+| **Follow-up** | Real and worth its cost, but the goal is met without it | Backlog | Only in the follow-up wave | Acceptance criteria, and a priority to order that wave |
+| **Decision** | Needs the owner, even if also worth doing: policy, money, live data or its deletion, authority the run lacks, product trade-offs, anything with no right answer in the code | Backlog | **Never** | Decision label; the question, the options and a recommendation open the body |
+| **Noise** | Never occurs in real inputs, or not worth its cost | — | — | Not filed |
 
 - **The dispatch label is the gate.** Many dispatchers treat Backlog as eligible, so state
   alone holds nothing back. To park a ticket, remove the label.
 - **Promotion needs evidence or the owner's scope decision.** A worker never promotes its
   own finding. The orchestrator may classify it as a blocker only after verifying that it
-  prevents the original goal; other promotions require the owner's say-so.
+  prevents the original goal; other promotions, the follow-up wave aside, require the owner's say-so.
 - **Accepted limitations are decisions, not fictional fixes.** Record the verified behavior,
   affected acceptance item, impact, rationale, decision owner and evidence. The orchestrator
   may accept an off-goal nonblocker within the agreed quality bar; waiving an assigned criterion
@@ -142,8 +142,11 @@ Classify every new ticket against the current goal, the finish line stated up fr
 - **Mark ownership.** Move the ticket to In Progress when work starts, and make sure the
   branch and PR are linked on it.
 - **One generation.** The orchestrator triages what the wave returns, not the worker. New
-  blockers to the *original* goal join the next wave; everything else is filed as a
-  follow-up. A second generation of new work needs the owner. Further waves of the already
+  blockers to the *original* goal join the next wave; everything else worth doing is filed as a
+  follow-up. Once the original queue is drained, that list is fixed: drain it as the follow-up
+  wave, moving each ready batch to Todo with the dispatch label, in as many batches as overlap
+  requires, within the run's original authority and budget.
+  What it turns up needs the owner. Further waves of the already
   assigned queue are not new generations; keep executing them.
 
 ## 4 · Ticket ↔ branch ↔ PR
@@ -187,7 +190,8 @@ Move a ticket to Done only when all of these hold, recorded in one closing comme
 - each acceptance criterion is ticked with its evidence (test name, query result, log line),
   and a **course-check** `proof` record shows the real entry point run with a bad input;
 - it is deployed, if the project deploys, and the post-deploy steps are verified;
-- follow-ups found along the way are filed and linked.
+- each discovery has a recorded disposition: follow-ups are filed and linked; ones found during the
+  follow-up wave go to the owner as decisions.
 
 Prefer setting the tracker's merge automation to move tickets to In Review, not Done. Where it
 must auto-close on merge, check these afterwards and reopen if any fails.
@@ -216,7 +220,7 @@ Then run **course-check** `direction` and answer every finding before the next w
 - [ ] The goal and its finish line are stated; every ticket is triaged against them
 - [ ] Deduped across the whole workspace; one ticket per root cause; template filled
 - [ ] The dispatch label is on authorized assigned work or confirmed newly admitted blockers;
-      filed follow-ups and unresolved owner decisions are never dispatched
+      follow-ups wait for the follow-up wave; unresolved owner decisions are never dispatched
 - [ ] Decisions carry the decision label and a recommendation, and are never dispatched
 - [ ] Overlapping files and migrations are serialised; no stacked branches
 - [ ] Branch and PR carry the ticket ID
