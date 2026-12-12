@@ -122,8 +122,8 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 - **T1 / T2**: show the reviewed plan and sub-plans with their paths. When implementation is
   already authorised, proceed to build regardless of tier. A planning-only request ends here.
 - Apply the same authorisation check to replans: routine choices, changed chunks and splits within
-  the request proceed after review; log the replan in `critic[]`. Ask only for an unresolved user
-  decision or material expansion of the requested outcome, scope or risk.
+  the request proceed after review; log the replan in `critic[]`. Ask only for what the
+  **Ask only for** list in `rules/global.md` names.
 - Explicit project/user protected boundaries still require their exact approval. Bundle necessary
   approval requests and continue independent authorised work while waiting; unresolved review red
   flags and infra blocks still stop the affected work. Never infer broader external or live authority.
