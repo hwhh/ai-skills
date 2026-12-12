@@ -16,8 +16,8 @@ Allocate collaborators from one shared pool; do not spawn a new team per ticket.
 
 Continue successive waves and verify interacting changes together. Every original item remains
 owed until it reaches its agreed endpoint or an authorized evidenced disposition. New discoveries
-need an orchestrator decision: fix now, replan, backlog, accept a limitation, or escalate.
+need an orchestrator decision: fix now, replan, follow-up wave, accept a limitation, or escalate.
 
 Stop when the required outcome and quality bar are proved, remaining assigned work is zero,
-and limitations/follow-ups are visible. Human decisions or unavailable dependencies leave an
+the follow-up wave has landed, and limitations are visible. Human decisions or unavailable dependencies leave an
 explicit incomplete checkpoint; completing a wave or filing a backlog ticket does not finish it.

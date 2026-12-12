@@ -45,7 +45,7 @@ Open against the default branch from the pushed worktree branch after focused au
 at that head. Write the body once, for a cold reader: the reviewer and any fixer see the PR, not
 your chat. It carries the goal and why (alternatives rejected, so nobody "fixes" a deliberate
 choice), what changed, how each criterion is proved (point at the evidence comment), focused check
-commands and results, CI pending, accepted limitations and follow-ups, and the project invariants.
+commands and results, CI pending, accepted limitations, and the project invariants.
 Seed it from `.github/pull_request_template.md` when present (`--template` cannot be combined with
 `--body-file`). With a tracker ticket, the first body line is `Fixes <ID>` if this PR completes
 every done-when item of the ticket, else `Part of <ID>`: the tracker closes it only on closing
@@ -123,7 +123,7 @@ its remedy wrong. Apply **critique** if the claim is subtle.
 |---|---|
 | Confirmed (you reproduced it) | Fix the cause |
 | False positive (code correct as written) | Change nothing; reply with the evidence |
-| Out of scope (real, but not this PR) | Reply, list it as a follow-up, do not widen the PR |
+| Out of scope (real, but not this PR) | Do not widen the PR. Triage it per `rules/global.md`: do it in its own PR after this one, or drop it; reply which, and why |
 | Can't tell | Reply with the missing evidence. For correctness, security or data loss: red flag |
 
 **Fix.** Give the batch to a fresh `implementer` on the same branch with the failing reproductions.
