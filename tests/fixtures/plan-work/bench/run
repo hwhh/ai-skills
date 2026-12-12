@@ -140,6 +140,7 @@ run_one() { # run_one OUT FAMILY CASE RUN
   if [ "$family" = claude ]; then
     mkdir -p "$dir/repo/.claude/skills"
     ln -s "$ROOT/skills/plan-work" "$dir/repo/.claude/skills/plan-work"
+    ln -s "$ROOT/rules/global.md" "$dir/repo/.claude/CLAUDE.md"
     echo .claude/ >> "$dir/repo/.git/info/exclude"
     local args=(-p --strict-mcp-config --mcp-config "$NO_MCP" --no-session-persistence
       --output-format stream-json --verbose --add-dir "$dir/scratch")
@@ -195,9 +196,10 @@ grade() { # grade FACTS CASE: prints pass or fail; exits 2 if the case's grade i
   echo "$verdict"
 }
 
-setup_codex_home() { # a CODEX_HOME with this tree's skills, the user's auth and nothing else
+setup_codex_home() { # a CODEX_HOME with this tree's rules and skills, the user's auth and nothing else
   local home="$1/codex-home" skill
   mkdir -p "$home/skills"
+  [ -e "$home/AGENTS.md" ] || ln -s "$ROOT/rules/global.md" "$home/AGENTS.md"
   [ -e "$home/auth.json" ] || ln -s "$HOME/.codex/auth.json" "$home/auth.json"
   for skill in "$ROOT"/skills/*/SKILL.md; do
     skill="${skill%/SKILL.md}"
