@@ -45,7 +45,7 @@ unmoved, else `infra-block`. The dispatcher independently confirms the tree and 
 If the diff changes an exported or shared symbol and that PR's body (`gh pr view <PR> --json body`), or the brief's own list when no `PR` is given, has no sibling/consumer list (each other producer, consumer and twin path, updated or why unaffected), the verdict is `rework`; spot-check the list with `git grep`.
 `tests[]` is optional: one entry per new test you ran with the fix reverted in a scratch copy outside the worktree, each with `test`, `command` and `failed_without_fix`. `verified` needs every entry true; leave out any test you did not run.
 
-T2 overall verdict: use the xreview schema description; exit 0 is shape only. A contradictory or nonpass verdict blocks approval until a later `pass` within the existing review rounds, or a red flag. Keep every P0/P1 verified/rebutted with evidence; repeated disproved claims require escalation, not needless design changes.
+T2 overall verdict: use the xreview schema description; exit 0 is shape only. A contradictory or nonpass verdict blocks approval until a later `pass` within the existing review rounds, or, once they are used up, until a fresh non-writer has checked the last delta with every confirmed defect fixed. Keep every P0/P1 verified/rebutted with evidence; repeated disproved claims need their evidence on the PR, not needless design changes.
 
 Discovered outside-scope work uses the same strict `discovered[]` evidence contract as headless build:
 `{kind,title,done_when,evidence[]}`, at most one blocker and three follow-ups. `verified` and `rework` permit

@@ -57,7 +57,7 @@ money, migration or shared data, concurrency, public API). It may go up, never s
 The table describes interactive runs. Headless workers stop after opening the PR. See
 [evidence tiers](references/evidence-tiers.md) for the checks and [Headless](#headless) for the dispatcher handoff.
 
-Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit; then escalate as a red flag. Repeated disagreement over a disproved claim goes to the user with both sides, never to a needless design change.
+Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta (T2: the same critic route), and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it once; if the replan also uses up its limit with confirmed defects open, red flag it. Otherwise red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
 
 ## Steps
 1. Brief the `implementer` with the worktree, branch, files, criteria and bad inputs, focused checks, the
@@ -69,7 +69,7 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 3. Follow **pr**'s Checks and evidence section. Supply the tier, criteria, bad inputs, head and worktrees
    to the non-writer checks. T0/T1: the non-writer reads `git diff origin/<default>...HEAD` against every
    criterion and bad input. T2: `xreview --kind diff --writer <family that wrote it> origin/<default>`.
-   Verify each P0/P1 by reproduction or code. At most five review rounds, then red flag.
+   Verify each P0/P1 by reproduction or code. At most five review rounds, then the used-up limit rule above.
    `xreview` exit 2 is an infra block unless the user has explicitly approved a fresh independent critic.
    For runtime criteria, dispatch a fresh `reviewer` in a detached worktree at the pushed sha and use
    the [evidence tiers](references/evidence-tiers.md). Scope runtime platforms to the diff.
@@ -115,7 +115,7 @@ Explicit project/user protected-action rules still apply: bundle necessary exact
 authorised work while waiting. Never infer broader external or live authority; trades and money transfers remain
 forbidden under global rules.
 Stop and ask on a project rule marked ⛔, a test or gate that must be weakened, a verifier that changed the tree,
-review round 5 still red, the defect cap, or an `approach-flawed` you cannot resolve. Infra blocks still stop work.
+or an `approach-flawed` you cannot resolve. Infra blocks still stop work.
 
 ## Push-back
 Per `rules/global.md`, with evidence or not at all. The brief names a remedy; the failure's cause decides whether it is

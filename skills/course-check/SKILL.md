@@ -132,7 +132,8 @@ Each finding gets exactly one of:
 
 Post the path statement, the verdict and the answers together where the project values say.
 A finding never disappears without one of the three. If the critic and the orchestrator disagree
-twice on the same point, it goes to the owner with both sides, not a third round.
+twice on the same point, the evidence decides it, not a third round: accept or rebut on the record, and
+escalate only a decision on the **Ask only for** list in `rules/global.md`.
 
 ## proof
 
