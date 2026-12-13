@@ -33,7 +33,7 @@ Each block is its own `bash` call: variables do not carry over, and a block ends
   `gh pr create`, and every comment and reply passes it before posting (the blocks do this; CI
   scans the body, not comments). A hit or an error blocks the post. Rewrite the text; never
   quote the term.
-- **Red flag** (a deadlock, a correctness, security or data-loss claim you cannot verify, or two
+- **Red flag** (a correctness, security or data-loss claim you cannot verify, or two
   intents that genuinely conflict): stop, report both sides with evidence, merge nothing.
 - **Never** edit a workflow or weaken a project guard to turn a check green, rebase or force-push a
   pushed branch, or close a PR to dodge its gate. Close one only when superseded or valueless,
@@ -104,7 +104,7 @@ formally approve, so `reviewDecision` stays null: trust `pr-ready`, not that fie
 Each round run `agent-gc touch-worktree "$PWD"` so the 10-day collector skips an active review.
 Two rounds that do not move the verdict: stop re-asking the reviewer and apply the used-up limit rule below.
 
-Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta, and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it. Red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
+Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta (T2: the same critic route), and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it once; if the replan also uses up its limit with confirmed defects open, red flag it. Otherwise red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
 
 ## 4. Findings
 
@@ -129,7 +129,8 @@ its remedy wrong. Apply **critique** if the claim is subtle.
 **Fix.** Give the batch to a fresh `implementer` on the same branch with the failing reproductions.
 Re-run the reproductions and focused checks, then push the repair together. Follow section 2 on the
 new head, including `xreview --kind diff` on the delta when required. If every finding was a false positive there is nothing to push: do not push or edit
-correct code to re-trigger the reviewer; `gh run rerun` once at most, then raise a red flag.
+correct code to re-trigger the reviewer; `gh run rerun` once at most. If the required
+reviewer check is still red, report that gate as the exact blocker, with the evidence; otherwise carry on.
 
 **Reply to every comment, rebuttals included**, with `reply`: what you did and what proves it
 ("Fixed in <sha>; <test> failed before, passes now", "No change: <path>:<line> already guards this,

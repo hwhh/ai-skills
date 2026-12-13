@@ -193,8 +193,7 @@ review loop. Do not repeatedly query unchanged agent or CI status.
 
 When blocked, record the actual mechanism and the smallest needed decision or prerequisite.
 Reuse the worker with a narrow follow-up for a verified correction; do not spawn renamed
-replacement agents to seek agreement. Honor **pr**'s convergence limits and escalate
-deadlocks with evidence. A missing reviewer, failed gate, or unavailable environment is a
+replacement agents to seek agreement. Honor **pr**'s convergence limits and its used-up limit rule. A missing reviewer, failed gate, or unavailable environment is a
 visible gap, never a clean return manufactured by skipping the check.
 
 ## 5. Accept the PR independently
