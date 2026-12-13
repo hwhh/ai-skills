@@ -102,9 +102,9 @@ an unresolved thread or changes requested -> section 4. Most reviewers leave com
 formally approve, so `reviewDecision` stays null: trust `pr-ready`, not that field.
 
 Each round run `agent-gc touch-worktree "$PWD"` so the 10-day collector skips an active review.
-Two rounds that do not move the verdict: stop and give the user both sides.
+Two rounds that do not move the verdict: stop re-asking the reviewer and apply the used-up limit rule below.
 
-Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit; then escalate as a red flag. Repeated disagreement over a disproved claim goes to the user with both sides, never to a needless design change.
+Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta, and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it. Red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
 
 ## 4. Findings
 
@@ -136,7 +136,7 @@ correct code to re-trigger the reviewer; `gh run rerun` once at most, then raise
 <test> passes on the unmodified code"). A bare disagreement is a stall. Resolve only the threads you
 fixed. A rebutted thread stays open; `pr-ready` passes it while your reply is the latest comment
 and lists it in `rebutted[]`. Put each in the final report, one line with its evidence. A reviewer
-who re-raises a disproved point is not evidence: restate once, then after 2 rounds raise a red flag.
+who re-raises a disproved point is not evidence: restate once, then leave your evidence as the last reply.
 
 ## 5. Conflicts and a stale base
 

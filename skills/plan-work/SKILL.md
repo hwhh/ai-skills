@@ -33,8 +33,8 @@ Pick from this checklist. The tier may go up, never silently down.
   implementation request is already authorised.
 - **Unresolved decisions**: infer a clear goal from the ask rather than demand a supplied sentence.
   If the goal cannot be inferred or requirements contradict each other, record each in `red_flags`,
-  use T2 and clarify in step 3. A critic must-fix still open after round 5 also goes in `red_flags`
-  and makes it T2: stop and ask.
+  use T2 and clarify in step 3. A critic must-fix still open after round 5 is
+  settled by the used-up limit rule below; only what that rule calls a red flag goes in `red_flags`, makes it T2 and is asked.
 
 ## Steps (T1 / T2)
 Each step needs the last one's output: wait for every scout, planner and critic to finish,
@@ -68,13 +68,13 @@ and never end your turn while one is running (Claude: pass `run_in_background: f
    the drafts.
 6. **Critic**: review `<scratch>/plan.md` with `critic-plan.md` using the same selection rule.
    Check each P0/P1, then apply it (`accepted`) or reject it with a `reason`, and log it in `critic[]`.
-   At most 5 rounds; a must-fix still open after that is a red flag: stop and ask.
+   At most 5 rounds, then the used-up limit rule below.
 7. **`plan-check <scratch>/plan.md`** until it exits 0. Fix the plan for each named reason; never
    bend the plan around a rule.
 8. **Gate**, below.
 
 
-Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit; then escalate as a red flag. Repeated disagreement over a disproved claim goes to the user with both sides, never to a needless design change.
+Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta, and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it. Red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
 
 ## Evidence, not agreement
 - Every challenge carries `{claim, evidence[], better_alternative, recommendation}`, with evidence as

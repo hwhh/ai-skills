@@ -81,7 +81,7 @@ Never report a pass, never substitute a same-family reviewer, never loop on retr
 rest of the critique and mark the verdict unreviewed cross-family.
 
 
-Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit; then escalate as a red flag. Repeated disagreement over a disproved claim goes to the user with both sides, never to a needless design change.
+Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta, and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it. Red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
 
 ## Large audits
 
