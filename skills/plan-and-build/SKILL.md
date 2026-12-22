@@ -61,14 +61,13 @@ Reuse research, clarification, decisions and proof that still apply.
    **plan-work** for resolving findings, re-review and round limits. If no such
    critic is available, report the block. Same-family approval cannot clear it.
 
-Batch confirmed blockers and focus repeat review on changes and unresolved risks.
-At each checkpoint, if a confirmed must-fix recurs without new evidence, narrow
-an incremental build to the smallest safe proof or deciding spike. Put separable
-requirements back in the ledger as pending. If already minimal or a full plan is
-required, tackle the blocker directly. For a disproved repeat, record the rebuttal
-and count the round without changing scope or design. Preserve open findings,
-dependencies and rounds across revisions, even if renamed. Recheck affected
-work. Never invoke the limit remedy early.
+Fix confirmed in-scope defects in one batch, then focus the next review on
+changes and unresolved risks. Record evidence for disproved claims without
+redesigning. Carry findings, dependencies and review rounds across revisions.
+Renaming a plan never resets the count. Only when **plan-work**'s used-up
+limit rule calls for a replan, narrow an incremental build to the smallest
+safe proof or deciding spike. Keep separable requirements pending in the ledger.
+If already minimal or a full plan is required, tackle the blocker directly.
 
 At the Gate, check the cited comparison and complete plan above, confirm review
 passed, require `plan-check` exit 0 on the root and every sub-plan, and verify the
