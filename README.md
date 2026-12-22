@@ -44,7 +44,7 @@ so live links never point at a disposable worktree.
 
 | Path | What |
 |---|---|
-| `skills/` | Auto-invoked: `build`, `plan-work`, `orchestrate-plan` (one feature in parallel), `orchestrate-queue`, `debug-issue`, `pr`, `critique`, `ticket-flow`, `iso-runtime`, `course-check`. Explicit-only (`/name` in Claude Code, `$name` in Codex): `queue`, `verify-harness`, `correct`. Each `SKILL.md` says when it applies. |
+| `skills/` | Auto-invoked: `build`, `plan-work`, `plan-and-build` (one feature in parallel), `orchestrate-queue`, `debug-issue`, `pr`, `critique`, `ticket-flow`, `iso-runtime`, `course-check`. Explicit-only (`/name` in Claude Code, `$name` in Codex): `queue`, `verify-harness`, `correct`. Each `SKILL.md` says when it applies. |
 | `rules/global.md` | Always-on rules (at most 200 lines, 20 KB), linked to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. |
 | `agents/` | Claude subagents: `implementer` builds one briefed chunk, `reviewer` is a read-only verifier. |
 | `hooks/` | Keep unattended turns awake, block commands an agent must not run, log loaded instructions, flag an over-cap `MEMORY.md`. See [`hooks/README.md`](hooks/README.md). |

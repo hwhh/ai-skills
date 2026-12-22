@@ -127,7 +127,7 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 - Explicit project/user protected boundaries still require their exact approval. Bundle necessary
   approval requests and continue independent authorised work while waiting; unresolved review red
   flags and infra blocks still stop the affected work. Never infer broader external or live authority.
-- Keep the checked files. When **orchestrate-plan** called you, return the checked tree
+- Keep the checked files. When **plan-and-build** called you, return the checked tree
   to it for dispatch. Otherwise send authorised leaves to **build** one at a time.
 
 ## Critic family and cost

@@ -1,5 +1,5 @@
 ---
-name: orchestrate-plan
+name: plan-and-build
 description: Use when asked to plan and build one feature in parallel. Dispatch independent chunks to subagents and ship verified PRs.
 ---
 
