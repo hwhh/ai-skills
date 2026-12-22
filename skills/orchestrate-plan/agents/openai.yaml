@@ -1,4 +1,0 @@
-interface:
-  display_name: "Orchestrate Plan"
-  short_description: "Plan one feature and build independent chunks in parallel"
-  default_prompt: "Use $orchestrate-plan to plan this feature and build independent chunks in parallel through verified PRs."
