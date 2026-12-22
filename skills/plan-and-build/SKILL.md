@@ -5,6 +5,19 @@ description: Use when asked to plan and build one feature in parallel. Dispatch 
 
 # Plan and build one feature in parallel
 
+Define the MVP up front as the smallest end-to-end result that meets every
+requested requirement and mandatory safety and quality gate. Carry the goal,
+observable checks, exclusions and rules below into every plan, replan and brief,
+including T0 and single-leaf builds. Record exclusions in each plan's `out_of_scope`.
+
+- Admit only requirements, necessary prerequisites and verified blockers.
+  Under global triage, work beyond the MVP expands scope. Report only material
+  risks outside it. Never keep or dispatch extras as follow-ups, tickets or waves.
+- Get the smallest useful path working first. Exercise it with real and bad
+  inputs, then fix observed gaps against the checks and retest.
+- Preserve required reviews and gates. After a pass, nits or advisory suggestions
+  alone warrant no edits or further review. Stop after proven delivery and cleanup.
+
 Run **plan-work** on the original request. Preserve its scope and authorisation.
 For T0, return the check for planning only or let **plan-work** hand it to
 **build** once when implementation is authorised.
@@ -16,7 +29,8 @@ Reuse research and clarification that still apply.
 
 1. **Explore prior art.** Have scouts trace existing solutions in the repo first,
    then research maintained alternatives, relevant implementations and primary
-   documentation. Keep the usual critique of the ask.
+   documentation. Stop when the evidence supports a choice and further research
+   would not change it. Keep the usual critique of the ask.
 2. **Choose an approach.** In the plan prose, cite the research and compare viable
    options against the goal, fit with the repo, risks and maintenance cost.
    Explain why the simplest sufficient option wins and what it gives up.
