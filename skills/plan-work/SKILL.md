@@ -1,6 +1,6 @@
 ---
 name: plan-work
-description: Plan a feature or ask before it is built. Tiers it (T0 needs no plan), scouts, clarifies, runs a frontier planner and an independent critic on the ask and the plan, and cuts it into PR-sized chunks that pass plan-check, recursing for big work. Use for "plan this feature" or "break this down".
+description: Plan a feature or break down an ask before building. Assess risk, review the plan independently and split it into PR-sized chunks that pass plan-check.
 ---
 
 # plan-work: an ask becomes a checked plan
@@ -120,14 +120,15 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 
 ## Gate
 - **T1 / T2**: show the reviewed plan and sub-plans with their paths. When implementation is
-  already authorised, proceed to build regardless of tier. A planning-only request ends here.
+  already authorised, follow the handoff below. A planning-only request ends here.
 - Apply the same authorisation check to replans: routine choices, changed chunks and splits within
   the request proceed after review; log the replan in `critic[]`. Ask only for what the
   **Ask only for** list in `rules/global.md` names.
 - Explicit project/user protected boundaries still require their exact approval. Bundle necessary
   approval requests and continue independent authorised work while waiting; unresolved review red
   flags and infra blocks still stop the affected work. Never infer broader external or live authority.
-- Keep the checked files; authorised leaves go to build one at a time.
+- Keep the checked files. When **orchestrate-plan** called you, return the checked tree
+  to it for dispatch. Otherwise send authorised leaves to **build** one at a time.
 
 ## Critic family and cost
 - Prefer a critic from another model family. From the repo root, allow several minutes for
