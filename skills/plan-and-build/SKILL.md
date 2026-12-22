@@ -18,14 +18,33 @@ including T0 and single-leaf builds. Record exclusions in each plan's `out_of_sc
 - Preserve required reviews and gates. After a pass, nits or advisory suggestions
   alone warrant no edits or further review. Stop after proven delivery and cleanup.
 
-Run **plan-work** on the original request. Preserve its scope and authorisation.
-For T0, return the check for planning only or let **plan-work** hand it to
-**build** once when implementation is authorised.
+Apply **plan-work**'s tier and programme limits to the original request before
+splitting it. Preserve its scope and authorisation. For T0, return the check
+for planning only or let **plan-work** hand it to **build** once when authorised.
+For T1/T2 planning only, skip to Plan T1/T2 work with the whole request.
+
+## Choose the next result for an authorised T1/T2 build
+
+Freeze the full ask once. Keep the goal, checks, exclusions, safety boundaries,
+tier, shared decisions, dependencies and progress in one local
+**orchestrate-queue** ledger. Leave later requirements pending there until needed.
+
+- If the user requires a full plan first, give **plan-work** the whole request.
+  Otherwise, give it only the smallest useful result you can demonstrate
+  through the real entry point with a good and a bad input. Prefer one PR.
+  Include only leaves needed for that proof, keeping independent ones parallel.
+  Keep changes together when safety or the request requires it.
+- If an unknown decides the approach, verify a spike before dependent work.
+  Unless a full plan is required, plan that spike alone and use its evidence next.
+- Give each result its own complete ask, `done_when`, slug and scratch directory.
+  Carry forward at least the original tier and all relevant `red_flags`. Keep
+  pending work out of the tree. Track prerequisites across plans in the ledger,
+  never as cross-plan `depends`. Wait for them to land before starting dependents.
 
 ## Plan T1/T2 work
 
-Apply these instructions within **plan-work** to each plan, sub-plan and replan.
-Reuse research and clarification that still apply.
+Run **plan-work** with these instructions for each plan, sub-plan and replan.
+Reuse research, clarification, decisions and proof that still apply.
 
 1. **Explore prior art.** Have scouts trace existing solutions in the repo first,
    then research maintained alternatives, relevant implementations and primary
@@ -42,6 +61,14 @@ Reuse research and clarification that still apply.
    **plan-work** for resolving findings, re-review and round limits. If no such
    critic is available, report the block. Same-family approval cannot clear it.
 
+Fix confirmed in-scope defects in one batch, then focus the next review on
+changes and unresolved risks. Record evidence for disproved claims without
+redesigning. Carry findings, dependencies and review rounds across revisions.
+Renaming a plan never resets the count. Only when **plan-work**'s used-up
+limit rule calls for a replan, narrow an incremental build to the smallest
+safe proof or deciding spike. Keep separable requirements pending in the ledger.
+If already minimal or a full plan is required, tackle the blocker directly.
+
 At the Gate, check the cited comparison and complete plan above, confirm review
 passed, require `plan-check` exit 0 on the root and every sub-plan, and verify the
 planning checkout passes the status check. Hold dispatch and report any failure.
@@ -49,11 +76,10 @@ For planning only, return the reviewed tree and stop.
 
 ## Execute the authorised plan
 
-For a single leaf, hand off to `build <owning-plan.md> <chunk-id>` and stop here.
-
-For multiple leaves, use **orchestrate-queue** for dependency and contention checks, bounded dispatch,
-supervision, independent acceptance and combined proof. Skip tracker intake and
-updates. Use the checked tree as the scope and a local ledger for progress.
+For one leaf, run `build <owning-plan.md> <chunk-id>`, then return to the ledger.
+For multiple leaves, use **orchestrate-queue** for dependency and contention checks,
+bounded dispatch, supervision, independent acceptance and combined proof. Skip
+tracker intake and updates. Dispatch only from the checked tree.
 
 - Record each leaf by plan slug and chunk id with its owning plan path. Expand
   each `depends` edge at every level so all leaves under the dependent wait for
@@ -65,8 +91,8 @@ updates. Use the checked tree as the scope and a local ledger for progress.
 - Route replans through the planning section above. Recheck the tree and update
   dependencies and affected evidence before resuming those leaves.
 
-Reconcile the ledger against the current tree after each wave. Continue until
-every leaf has merged with independent evidence and the combined result meets
-the original acceptance checks, including bad inputs. Follow **pr** through
-deployment and cleanup. Report PRs, heads and proof. If progress is blocked,
-identify the remaining leaves and what holds each one.
+After each wave, even one leaf, reconcile the ledger with the tree and evidence.
+Follow **pr** through deployment and cleanup. Use the proof to choose and plan
+the next pending result. Repeat until every leaf has merged with independent
+evidence and the combined result passes all original checks, including bad inputs.
+Report PRs, heads and proof. If blocked, identify all remaining work and what holds it.
