@@ -68,7 +68,9 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
    outside the worktree. The title and body stay frozen after opening.
 3. Follow **pr**'s Checks and evidence section. Supply the tier, criteria, bad inputs, head and worktrees
    to the non-writer checks. T0/T1: the non-writer reads `git diff origin/<default>...HEAD` against every
-   criterion and bad input. T2: `xreview --kind diff --writer <family that wrote it> origin/<default>`.
+   criterion and bad input. Challenge brittle assumptions by tracing a supported case beyond
+   the examples and showing where the result diverges from the contract, if it does.
+   T2: `xreview --kind diff --writer <family that wrote it> origin/<default>`.
    Verify each P0/P1 by reproduction or code. At most five review rounds, then the used-up limit rule above.
    `xreview` exit 2 is an infra block unless the user has explicitly approved a fresh independent critic.
    For runtime criteria, dispatch a fresh `reviewer` in a detached worktree at the pushed sha and use
