@@ -63,6 +63,8 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
 1. Brief the `implementer` with the worktree, branch, files, criteria and bad inputs, focused checks, the
    CI gate, what the change obsoletes, and the sibling/consumer and push-back rules below. Require proof of
    the relevant failure sequence through the real entry point. Treat the implementer's report as a claim.
+   Keep each decision in one module. Derive variable behaviour from its source. Test a supported
+   variation and check resource growth where load matters. Apply this to headless builds too.
 2. Open the PR with **pr** (`create`) after the focused checks pass at the pushed head. Put the implementer's
    sibling/consumer list in the body, along with focused results and CI pending. Keep body and comment files
    outside the worktree. The title and body stay frozen after opening.
