@@ -32,8 +32,8 @@
 
 ## Design
 - Break problems down. Build small, independent modules with clear interfaces, so each can be understood, tested, replaced or deleted alone.
-- General and adaptable where the problem is general: code must work unchanged on the next company, provider, period or file it has never seen. This is not licence for speculative abstraction: generalise what real uses share.
-- Code holds logic, never facts about the world. A name, identifier, code list or mapping is data: read it from its source, else from one versioned file that cites where each entry came from. Read a standard format with a maintained parser for it, never with regular expressions or string splitting. Refuse input you don't recognise; never guess, default or skip it silently.
+- Build for the full supported range. Derive changing values from inputs, configuration or an authoritative source. Never hard-code today's examples, environment or incidental ordering. Keep genuine invariants explicit and project-specific rules local.
+- Plan, implement and review for production use. Check failure paths and how work, memory and I/O grow at the expected load. Test a different supported case. Block sign-off on demonstrated correctness, reliability or capacity failures. Avoid speculative abstractions.
 - When a clearly better design appears, re-architect; don't pile workarounds on a bad one. Propose it with evidence when it widens scope. Use established patterns, never known anti-patterns.
 - Cut over, don't fork: replace the old route or implementation outright. No branches, flags, shims or adapters that keep old and new side by side.
 - A lean system is easier to maintain. Don't be afraid to delete; removing code and burning down tech debt is as valuable as adding code. Remove dead and debug code you touch.
