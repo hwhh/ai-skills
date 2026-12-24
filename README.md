@@ -40,6 +40,17 @@ Put `~/.local/bin` on `PATH` in the shells that run agents: the skills call help
 The installer does not edit shell startup files. Install from the stable primary checkout,
 so live links never point at a disposable worktree.
 
+## Find skills and check instructions
+
+| Tool | List and run skills | Check the global rules |
+|---|---|---|
+| Claude Code | Open `/skills` or type a name such as `/plan-work`. After adding a skill, run `/reload-skills`. | Open `/memory`. To confirm an actual load, look for `~/.claude/CLAUDE.md` in `~/.claude/instructions-loaded.log`. |
+| Codex CLI | Open `/skills` or type `$` and select a skill such as `$plan-work`. | Run `codex debug prompt-input` locally and look for a line from `rules/global.md`. A non-empty `~/.codex/AGENTS.override.md` takes precedence. |
+
+All the skills below can be invoked by name. Explicit-only skills stay out of automatic selection.
+`./install.sh --check` verifies the links. Start a fresh session to pick up changed instructions.
+The root `AGENTS.md` applies to this repository. Claude Code imports it via `CLAUDE.md`.
+
 ## Layout
 
 | Path | What |
