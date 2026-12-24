@@ -64,6 +64,8 @@ and never end your turn while one is running (Claude: pass `run_in_background: f
    and the leaf rule. Web allowed. T2 biases: A minimal (reuse, delete), B robust (bad inputs,
    migration safety). A third planner only if the scouts found three viable approaches. No debate.
    Codex: plan it yourself at xhigh effort.
+   For changed behaviour, identify what varies, which module owns it and how to test beyond
+   the examples. Where scale matters, estimate the work and resource use at expected load.
 5. **Synthesis**: you are the plan's single writer. Copy `template.md` to `plan.md` and fill it from
    the drafts.
 6. **Critic**: review `<scratch>/plan.md` with `critic-plan.md` using the same selection rule.
