@@ -23,20 +23,21 @@
 - Risk tier sets review depth, not missing permission.
 - Start with the skill: `plan-work` to plan or break down work; `build` for any code change, including implementing a plan; `pr` to open, land or merge a PR; `critique` to test a plan or claim; `debug-issue` for a bug or failure.
 - The agent session that opens a PR owns follow-through. Record the PR URL in the session or its run record. Work checks and independent review through to the merge, deploy and clean-up. A session never ends with its PR open: it merges, closes a superseded or valueless PR with the reason, hands the PR URL and current head explicitly to the controller or session responsible for merging, or reports an exact blocker. "Waiting for me to merge" is never a blocker; a repo whose gate can't reach exit 0 (e.g. no reviewer check) is, and its fix is onboarding the repo. Green CI alone is not ready: get the verifier's sign-off.
-- Break big work into chunks of roughly 500–1,000 changed lines (a guide, not a limit).
+- Start with the smallest useful end-to-end result (MVP). Ship and verify small increments until every Done item is met.
 - Diagnose before changing: name the mechanism from evidence. No retries, sleeps, fallbacks or catch-and-continue around a cause you don't understand; two failed attempts with no new evidence means stop and re-diagnose or ask. Say "I don't know yet" when true.
 - Triage discoveries, checking each against real inputs first: blocker (fix now) / follow-up (real and worth its cost: do it after Done, in its own PR, without asking) / decision (on the **Ask only for** list; this wins over follow-up) / noise (never occurs, or not worth its cost: drop it, with the reason). One generation: what a follow-up turns up needs my OK. A subagent or worker reports its discoveries; the lead triages and does them.
+- In Linear or another tracker, reuse the existing issue for the same task or root cause. Skip speculative or low-value tickets. Keep tracking required by the user or project.
 - Wait on CI or builds with one blocking `agent-wait`, not polling.
 - Manual worktrees go in the primary checkout's `.worktrees/<task>/` (find it with `git worktree list --porcelain`; ignore `.worktrees/` in `.git/info/exclude`), never as siblings or inside another worktree. Leave app-managed worktrees where they are; never move an active one.
 - Finish clean. Once work lands, delete what you made and no longer need: build output, your worktrees (`git worktree remove`), merged branches, scratch, old builds and backups, stale config. Legacy or outdated things you meet: merge what still has value through a PR, delete the rest. Ask only when a live session or another person owns it.
 
 ## Design
-- Break problems down. Build small, independent modules with clear interfaces, so each can be understood, tested, replaced or deleted alone.
-- Build for the full supported range. Derive changing values from inputs, configuration or an authoritative source. Never hard-code today's examples, environment or incidental ordering. Keep genuine invariants explicit and project-specific rules local.
+- Build small, independent modules with clear interfaces so each is easy to understand, test, reuse, extend, replace or delete.
+- Build for the full supported range. Normalise variations in source data where it enters the system. Derive changing values from inputs, configuration or an authoritative source. Never hard-code today's examples, environment or incidental ordering. Keep genuine invariants explicit and project-specific rules local.
 - Plan, implement and review for production use. Check failure paths and how work, memory and I/O grow at the expected load. Test a different supported case. Block sign-off on demonstrated correctness, reliability or capacity failures. Avoid speculative abstractions.
-- When a clearly better design appears, re-architect; don't pile workarounds on a bad one. Propose it with evidence when it widens scope. Use established patterns, never known anti-patterns.
+- When exceptions pile up, fix the underlying rule. Rework the design when a clearly better one emerges. Propose it with evidence when it widens scope. Use established patterns, never known anti-patterns.
 - Cut over, don't fork: replace the old route or implementation outright. No branches, flags, shims or adapters that keep old and new side by side.
-- A lean system is easier to maintain. Don't be afraid to delete; removing code and burning down tech debt is as valuable as adding code. Remove dead and debug code you touch.
+- Remove dead and debug code you touch. Delete obsolete code and tests only once the behaviour is covered elsewhere or deliberately retired.
 
 ## Code
 - Clean code is critical. Smallest change that solves it; no speculative abstraction, flags or dependencies. Few env vars; config lives in one place.
