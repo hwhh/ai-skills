@@ -65,7 +65,8 @@ check_evidence_tiers() {
   joined="$(tr '\n' ' ' < "$file")"
   needj 'not the writer' "self-certify: the worker is not told it is not the writer"
   needj 'no fix-up role' "self-certify: the worker is not told it never fixes what it verifies"
-  needj 'never use a same-family fallback' "t2-review: same-family fallback is not banned"
+  needfj 'dispatcher obtains the required diff critique under **Independent critique**' "t2-review: dispatcher must use the shared critic rule"
+  needfj 'separate verifier records the actual CLI outcome and critic provenance in `evidence[].result`' "t2-review: missing independent verifier or CLI provenance"
   needfj 'infra-block`, `reason`, `xreview:"not-run"`' "t2-review: a missing T2 reviewer is not permitted infra-block with xreview not-run"
   needj 'silent .not-run' "t2-review: a silent xreview not-run elsewhere is not banned"
   needj 'gate\.exit. null iff unrun' "gate-unrun: gate.exit null-when-unrun is not stated"
@@ -82,6 +83,20 @@ check_evidence_tiers() {
   needfj 'failed_without_fix' "tests-proof: tests[] entries do not name failed_without_fix"
   return "$bad"
 }
+
+# The dispatcher may change reviewer only for a demonstrated outage and must retain independence.
+check_critic_rule() {
+  grep -qF 'Only when the other provider is demonstrably unavailable' "$1" &&
+    grep -qF "fresh independent non-writer from an authorised provider, including the writer's family" "$1" &&
+    grep -qF 'no inherited conversation' "$1"
+}
+rules="$ROOT/rules/global.md"
+check_critic_rule "$rules" || fail "shared critic rule lacks an outage or independence requirement"
+for guard in 'Only when the other provider is demonstrably unavailable' 'fresh independent non-writer' 'no inherited conversation'; do
+  sed "s/$guard/unconditionally/" "$rules" > "$WORK/critic.md"
+  if check_critic_rule "$WORK/critic.md"; then fail "accepted critic rule without $guard"; fi
+done
+pass "shared critic rule rejects unproven outages, self-review and inherited history"
 
 out="$(check_build "$REAL" 2>&1)" || fail "the real skill: $out"
 pass "build skill meets its contract"
@@ -148,7 +163,8 @@ planted_brief() { # planted_brief NAME EXPECTED SED-EXPRESSION
 }
 planted_brief no-tests-proof "tests-proof" 's/failed_without_fix/proof/g'
 planted_brief writer-can-certify "self-certify" 's/not the writer/not the implementer/'
-planted_brief t2-same-family-fallback "t2-review" 's/never use a same-family/allow an approved same-family/'
+planted_brief t2-blanket-ban "t2-review" 's/dispatcher obtains the required diff critique under/dispatcher forbids same-family critics under/'
+planted_brief t2-self-review "t2-review" 's/separate verifier records/writer records/'
 planted_brief t2-infra-not-run-banned "t2-review" 's/`infra-block`, `reason`, `xreview:"not-run"`/`infra-block`, `reason`/'
 planted_brief t2-silent-not-run-allowed "t2-review" 's/or silent `not-run`/or `not-run`/'
 planted_brief gate-exit-null-missing "gate-unrun" 's/null iff unrun/recorded on run/'

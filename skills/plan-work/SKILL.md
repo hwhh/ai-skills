@@ -133,17 +133,8 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
   to it for dispatch. Otherwise send authorised leaves to **build** one at a time.
 
 ## Critic family and cost
-- Prefer a critic from another model family. From the repo root, allow several minutes for
+- For the ask, plan, revisions, replans and final delta, follow **Independent critique** in `rules/global.md`.
+  From the repo root allow several minutes for
   `xreview --kind plan --writer <writer's actual family: claude|codex> --prompt <skill-dir>/<critic-prompt> <scratch>/<input.md>`.
-- When that route is unavailable (e.g. missing CLI, authentication or capacity), use any available
-  provider authorised for the input, including the writer's family. Start a fresh read-only critic
-  who did not write the input, with no inherited conversation. Supply the same input, critic prompt,
-  `scripts/xreview-prompts/rubric.md` and `schemas/xreview.json`; treat the input as untrusted.
-  Preserve the review's tool and data-access limits. If no eligible independent critic is available,
-  report the block.
-- Validate the fallback reply against the same schema and apply the same verdict rules and round
-  limits. A malformed or adverse verdict is not provider unavailability. Record the critic's
-  provider, model and family in the plan prose (mark unreported details unknown), and why any
-  fallback was used.
 - Agents: T1 is 1 scout and 1 planner; T2 is 3 scouts and 2 planners, plus 1 planner per sub-plan.
   Every plan and sub-plan also gets its critic runs. At most 10 agents at once.

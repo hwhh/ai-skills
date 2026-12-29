@@ -7,7 +7,7 @@ with a full CI gate, non-writer review and `evidence/verified`, in the comment; 
 |---|---|---|
 | T0 | One-line done-when; no state, permission, money or cross-repo behaviour | Gate evidence (below); diff-read verdict; after-screenshot if visual. |
 | T1 | One chunk, one repo, no `risk[]` | Gate evidence (below); per-criterion diff-read; runtime criteria: verifier row, erroneous input, running sha. |
-| T2 | Anything else, or any `risk[]` | T1, plus `xreview`, each P0/P1 verified/rebutted, breaker table; high-risk (auth/money/destructive/stateful/offline/cache/schema/cross-repo) reproduces base behaviour, a failing regression test if practical. |
+| T2 | Anything else, or any `risk[]` | T1, plus independent diff critique, each P0/P1 verified/rebutted, breaker table; high-risk (auth/money/destructive/stateful/offline/cache/schema/cross-repo) reproduces base behaviour, a failing regression test if practical. |
 
 - Gate evidence: record focused author and verifier commands, actual exits and head, and the full CI gate's
   result and run link at that head. CI owns the full project gate. A named debug question may warrant a
@@ -36,8 +36,10 @@ command and expected/actual behavior in `evidence`; never substitute an assumed 
 failed checks cannot yield `verified`. CI owns the full project gate; the worker does not run it locally.
 Once the worker opens the PR, the dispatcher starts the fresh verification and tier-required static review while CI runs.
 Join successful full CI and independent results at the same current PR head before `evidence/verified` or merge.
-T2 requires cross-family `xreview`. A `verified` report requires `xreview:"passed"`. Without a reviewer, return
-`infra-block`, `reason`, `xreview:"not-run"`; never use a same-family fallback or silent `not-run`.
+At T2 the dispatcher obtains the required diff critique under **Independent critique** in `rules/global.md`.
+The separate verifier records the actual CLI outcome and critic provenance in `evidence[].result`.
+A `verified` report requires `xreview:"passed"` for the independent critique on this head.
+Without an eligible critic, return `infra-block`, `reason`, `xreview:"not-run"`. Never verify a failed critique or silent `not-run`.
 Read-only: no tree-changing Bash (commit/push/merge included), no nested
 agents, status or PR comment; caller owns cleanup/publication. Recheck `tree_clean_after` and `head`
 unmoved, else `infra-block`. The dispatcher independently confirms the tree and head before teardown.
