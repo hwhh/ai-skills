@@ -155,7 +155,7 @@ unavailable, execute eligible items sequentially and retain the same acceptance 
 Select both model tier and reasoning effort for the next assignment. Default to mid tier
 and moderate effort. Mechanical, fully specified work can use the small tier and low effort;
 ambiguous or consequential reasoning may justify higher effort. Planning, plan critique and
-diff critique: frontier tier at high effort, critics from the other model family (`rules/global.md`).
+diff critique: frontier tier at high effort, follow **Independent critique** in `rules/global.md` when dispatching critics.
 Record the reason
 for an escalation. Use the runtime's actual options; do not claim to select an unavailable
 model or effort setting.

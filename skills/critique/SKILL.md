@@ -73,13 +73,10 @@ xreview --kind diff --writer claude|codex <base-ref>   # git diff <base-ref>...H
   before repeating or acting on it.
 - Exit 1: bad arguments; fix the call.
 - Exit 2: the reviewer CLI is missing, failed or timed out, or its output was empty or invalid.
-  No cross-family review happened, and `xreview` never falls back to the writer's own family.
-  Treat `xreview` itself being absent (shell exit 127) the same way.
+  Record the actual exit and cause. A missing wrapper (exit 127) is also a tool failure.
 
-On any non-zero exit say so: "cross-family review not done: xreview exit N: <last stderr line>".
-Never report a pass, never substitute a same-family reviewer, never loop on retries. Finish the
-rest of the critique and mark the verdict unreviewed cross-family.
-
+For either writer family, follow **Independent critique** in `rules/global.md` to determine whether a
+fresh critic is eligible. Report the CLI result separately from any independent verdict.
 
 Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves shape only; a contradictory verdict blocks approval. Verify findings and challenges, accepting them or rebutting them with evidence. An overall `fix` or `replan` remains unresolved until a later critic returns `pass` within the existing round limit. **A used-up limit is never a question for the user:** fix every confirmed in-scope defect, rebut or triage the rest with evidence, have a fresh non-writer check that last delta (T2: the same critic route), and carry on. If the delta brings new confirmed defects, the approach is the problem: replan it once; if the replan also uses up its limit with confirmed defects open, red flag it. Otherwise red flag only a correctness, security or data-loss claim you can neither reproduce nor disprove, or a fix that needs something on the **Ask only for** list in `rules/global.md`. A repeated claim you have disproved gets its evidence on the record, never a needless design change.
 

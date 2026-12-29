@@ -19,7 +19,7 @@
         "tree_clean_after": { "type": "boolean" }
       }
     },
-    "xreview": { "type": "string", "description": "not-run is valid at T1, or at T2 only on infra-block (missing cross-family reviewer); otherwise T2 is passed or failed, never a silent skip.", "enum": ["not-run", "passed", "failed"] },
+    "xreview": { "type": "string", "description": "Outcome of the required independent critique. Record the actual CLI outcome and critic provenance in evidence[].result. At T2, not-run requires infra-block or an evidenced blocked prerequisite.", "enum": ["not-run", "passed", "failed"] },
     "evidence": {
       "type": "array",
       "items": {

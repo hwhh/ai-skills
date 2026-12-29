@@ -56,10 +56,8 @@ Reuse research, clarification, decisions and proof that still apply.
 3. **Complete the plan.** Use the existing template to cover scope, design, risks,
    chunk dependencies, file ownership and which chunks can run in parallel.
    Specify acceptance checks with bad inputs, integration proof and delivery steps.
-4. **Critique the plan.** Require a critic from a different model family than the
-   plan writer for the existing plan review and any final delta check. Follow
-   **plan-work** for resolving findings, re-review and round limits. If no such
-   critic is available, report the block. Same-family approval cannot clear it.
+4. **Critique the plan.** Apply **Independent critique** in `rules/global.md` to the plan and any final delta.
+   Follow **plan-work** for resolving findings, re-review and round limits.
 
 Fix confirmed in-scope defects in one batch, then focus the next review on
 changes and unresolved risks. Record evidence for disproved claims without

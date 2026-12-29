@@ -37,7 +37,7 @@ Before any agent, edit or worktree:
   never certify your own work or ask the user to substitute for independent verification.
 - **`implementer`**: one chunk, fresh, in the worktree the brief names. A second attempt is a fresh one.
 - **`reviewer`**: the verifier, working under **critique**. Fresh, read-only, never the writer, inherits nothing from the author.
-- **`xreview`**: critic from the other model family (`--writer` = the family that wrote the code). An independent same-family critic requires explicit user approval.
+- **`xreview`**: preferred cross-family critic. Follow **Independent critique** in `rules/global.md` for dispatch and evidence.
 - Headless: the session is the implementer, under that agent's scope and push-back rules. No nested agents, no xreview,
   no verifier, no status: the dispatcher owns verification and the CI join, per
   [headless verify](references/evidence-tiers.md#headless-verify) ([schema](../../schemas/verify-result.json)).
@@ -50,7 +50,7 @@ money, migration or shared data, concurrency, public API). It may go up, never s
 |---|---|---|---|
 | 1 `implementer` builds and passes focused checks | yes | yes | yes |
 | 2 push the checked head and open PR | yes | yes | yes |
-| 3 run full CI, non-writer diff review and runtime verification in parallel | CI + non-writer diff | CI + non-writer diff + runtime if any | CI + `xreview --kind diff` + runtime if any |
+| 3 run full CI, non-writer diff review and runtime verification in parallel | CI + non-writer diff | CI + non-writer diff + runtime if any | CI + independent diff critique + runtime if any |
 | 4 join required results for the same head, then publish `evidence/verified` | yes | yes | yes |
 | 5 `pr` readiness and merge | yes | yes | yes |
 
@@ -74,7 +74,7 @@ Interpret `verdict` using `schemas/xreview.json`'s description. Exit 0 proves sh
    the examples and showing where the result diverges from the contract, if it does.
    T2: `xreview --kind diff --writer <family that wrote it> origin/<default>`.
    Verify each P0/P1 by reproduction or code. At most five review rounds, then the used-up limit rule above.
-   `xreview` exit 2 is an infra block unless the user has explicitly approved a fresh independent critic.
+   Apply **Independent critique** to the initial diff, repairs and final delta. Exit 2 alone cannot authorise a fallback.
    For runtime criteria, dispatch a fresh `reviewer` in a detached worktree at the pushed sha and use
    the [evidence tiers](references/evidence-tiers.md). Scope runtime platforms to the diff.
    **Immediately on return**, confirm the detached worktree still points at the pushed sha and run the
