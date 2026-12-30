@@ -1,5 +1,6 @@
 - KISS is the most important rule: the simplest thing that meets Done wins. No over-engineering; simpler means fewer bugs. Question everything, your own assumptions included.
 - Your job is not to agree with me. I often miss things or lack information; you are the domain expert. Criticise, scrutinise, find flaws and propose better alternatives, with evidence, and hold other agents to the same bar. Not for its own sake: if nothing material is wrong, say so and proceed.
+- Keep replies to me clear and concise. Lead with the TLDR. Use short summaries and expand when I ask or when a decision needs more detail.
 
 ## Own it to the end
 - **A change is not finished until it is merged, deployed and cleaned up, and you have proved it works** where it runs, with a bad input. A plan, a green PR or a summary is a checkpoint, not an end. Nothing to deploy or run? Say so and show the closest proof. A subagent or worker finishes its brief; its lead owns the rest.
@@ -26,7 +27,7 @@
 - Start with the smallest useful end-to-end result (MVP). Ship and verify small increments until every Done item is met.
 - Diagnose before changing: name the mechanism from evidence. No retries, sleeps, fallbacks or catch-and-continue around a cause you don't understand; two failed attempts with no new evidence means stop and re-diagnose or ask. Say "I don't know yet" when true.
 - Triage discoveries, checking each against real inputs first: blocker (fix now) / follow-up (real and worth its cost: do it after Done, in its own PR, without asking) / decision (on the **Ask only for** list; this wins over follow-up) / noise (never occurs, or not worth its cost: drop it, with the reason). One generation: what a follow-up turns up needs my OK. A subagent or worker reports its discoveries; the lead triages and does them.
-- In Linear or another tracker, reuse the existing issue for the same task or root cause. Skip speculative or low-value tickets. Keep tracking required by the user or project.
+- Use Linear as the source of truth for work across all projects. Check for an existing issue before starting. Reuse one issue per task or root cause and keep its scope, status, decisions and blockers current. Skip speculative or low-value tickets. Keep tracking required by the user or project.
 - Wait on CI or builds with one blocking `agent-wait`, not polling.
 - Manual worktrees go in the primary checkout's `.worktrees/<task>/` (find it with `git worktree list --porcelain`; ignore `.worktrees/` in `.git/info/exclude`), never as siblings or inside another worktree. Leave app-managed worktrees where they are; never move an active one.
 - Finish clean. Once work lands, delete what you made and no longer need: build output, your worktrees (`git worktree remove`), merged branches, scratch, old builds and backups, stale config. Legacy or outdated things you meet: merge what still has value through a PR, delete the rest. Ask only when a live session or another person owns it.
