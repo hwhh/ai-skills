@@ -4,6 +4,15 @@ Prose: the goal, context, rationale and sources, for people. It binds as much as
 dependency or file named only here still counts. `plan-check` reads only the block below, which must
 be the one `json plan` fence in the file. Replace every value; keep every key.
 
+## Prior art and recommendation
+
+Who already solves this? Cite the repo and relevant open-source tools or implementations by
+source id. Name a technique worth borrowing even without the package, or explain the gap.
+Compare fit, risks and upkeep. Recommend one approach and explain what it gives up.
+Disclose any research limits and how to resolve unknowns that affect the choice.
+
+## Plan structure
+
 - `tier`: `T1` or `T2` (T0 has no plan). `depth`: 1 for a root plan. A sub-plan of a `split` chunk
   is T2, adds `"parent": "<parent slug>/<chunk id>"` and has its parent's depth + 1, at most 5.
 - `unknowns[]`: `{id, claim, spike}`, where `spike` is the id of a chunk with no `depends` that

@@ -7,6 +7,9 @@ behavior/security or supply a necessary fixture for that assertion. A product te
 by CI is insufficient. Confirm the coupling from the plan's prose and criteria; the checker's
 structural path admission proves neither semantic coupling nor execution authority.
 
+Check the prior-art comparison against the cited evidence. Challenge avoidable reinvention
+with a concrete alternative and its tradeoffs. Respect disclosed limits on research access.
+
 Break it on:
 1. Dependency cycles, including hidden ones. For each chunk, list what it needs from other chunks, from `depends` and from the prose (a file, symbol, option or output another chunk creates; "uses", "after", "recorded with", "builds on"). Report every loop with its full path.
 2. Criteria that are contradictory (two criteria, or a criterion and `done_when`, that cannot both pass), untestable (no command or observation decides them) or unable to fail (`fails_at_base` would still hold after the change). Every `done_when` item needs a criterion that proves it.

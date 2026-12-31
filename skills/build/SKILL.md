@@ -1,12 +1,16 @@
 ---
 name: build
 description: >-
-  Build one gated plan chunk or a one-line ask into one PR with evidence from non-writers.
-  Tiered steps T0/T1/T2: focused checks, PR, coordinated CI and independent verification. Interactive
-  or headless. Use to build or fix code.
+  Implement a feature or fix, execute a reviewed plan or build one chunk.
+  Coordinate independent chunks in parallel and ship verified PRs. Use when implementation is requested.
 ---
 
-# build: one chunk, one PR, evidence from non-writers
+# Build and verify one PR per chunk
+
+For an interactive implementation request or `build <plan.md>`, follow
+[whole-plan delivery](references/plan.md). Planning alone belongs to **plan-work**.
+
+## Single chunk or T0
 
 `build [--headless] <plan.md> <chunk-id> [input.json]`, or `build [--headless] "<one-line done-when>"` (T0, no plan).
 For an explicit T1 brief: `build --headless --brief <brief.json>` ([contract](references/brief.md)).
@@ -132,8 +136,9 @@ line headless) and stop the chunk. Review findings from `xreview`, `@claude` or 
 rebut with a reproduction.
 
 ## Dependencies
-No stacks. Independent chunks get parallel PRs against main (up to 10 agents). A dependent chunk may be built on its
-parent's head, but its PR opens only after the parent merges: merge `origin/<default>`, then check the resulting head. A cross-repo chunk gets
+No stacks. Independent chunks get parallel PRs against main (up to 10 agents). For whole-plan delivery wait for
+prerequisites to merge. Otherwise a dependent may build on its parent’s head. After the parent merges,
+merge `origin/<default>` and check the resulting head before opening the dependent PR. A cross-repo chunk gets
 one PR per repo, linked by `Depends-On: owner/repo#N` in each body.
 
 ## Ledger and take-stock

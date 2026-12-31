@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build"
+  short_description: "Implement a request or ship a reviewed plan in verified PRs"
+  default_prompt: "Use $build to implement this request or saved plan and verify the result through delivery."

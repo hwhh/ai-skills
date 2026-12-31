@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Work"
+  short_description: "Research open-source tools and save a reviewed plan"
+  default_prompt: "Use $plan-work to research existing solutions, recommend what to reuse and return a reviewed plan without implementing it."
