@@ -51,11 +51,15 @@ All the skills below can be invoked by name. Explicit-only skills stay out of au
 `./install.sh --check` verifies the links. Start a fresh session to pick up changed instructions.
 The root `AGENTS.md` applies to this repository. Claude Code imports it via `CLAUDE.md`.
 
+For example, `$plan-work Design a CSV importer` compares existing tools and saves a reviewed
+plan without changing the repo. When ready, use `$build <saved-plan-path>` to implement and
+verify it, running independent chunks in parallel.
+
 ## Layout
 
 | Path | What |
 |---|---|
-| `skills/` | Auto-invoked: `build`, `plan-work`, `plan-and-build` (one feature in parallel), `orchestrate-queue`, `debug-issue`, `pr`, `critique`, `ticket-flow`, `iso-runtime`, `course-check`. Explicit-only (`/name` in Claude Code, `$name` in Codex): `queue`, `verify-harness`, `correct`. Each `SKILL.md` says when it applies. |
+| `skills/` | Auto-invoked: `plan-work` (research prior art and save a reviewed plan), `build` (implement a request, a saved plan or one chunk), `orchestrate-queue`, `debug-issue`, `pr`, `critique`, `ticket-flow`, `iso-runtime`, `course-check`. Explicit-only (`/name` in Claude Code, `$name` in Codex): `queue`, `verify-harness`, `correct`. Each `SKILL.md` says when it applies. |
 | `rules/global.md` | Always-on rules (at most 200 lines, 20 KB), linked to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. |
 | `agents/` | Claude subagents: `implementer` builds one briefed chunk, `reviewer` is a read-only verifier. |
 | `hooks/` | Keep unattended turns awake, block commands an agent must not run, log loaded instructions, flag an over-cap `MEMORY.md`. See [`hooks/README.md`](hooks/README.md). |
